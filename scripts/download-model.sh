@@ -41,7 +41,7 @@ get() {
       sub(/[[:space:]]*$/, "", size)
     }
     END { print size }
-  ') && [[ $size =~ ^[0-9]+$ && -f "$out" ]] && [[ $(wc -c < "$out") -eq 10#$size ]]; then
+  ') && [[ $size =~ ^[0-9]+$ && -f "$out" ]] && (( $(wc -c < "$out") == 10#$size )); then
     echo "已存在且大小一致，跳过 $name"
     return 0
   fi
