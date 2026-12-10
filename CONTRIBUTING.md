@@ -10,7 +10,7 @@
 |---|---|
 | `README.md` | 主文档：中文正文，开头附英文 TL;DR |
 | `scripts/` | 下载并校验模型（`download-model.sh`、`verify-model.sh`）、环境自检（`doctor.sh`）、安装与启动 Strata（`install-strata.sh`、`launch-strata.sh`）、llama.cpp 备选方案（`serve-llamacpp.sh`） |
-| `bench/` | 测速（`measure.py`）、工具调用 + 长文找暗号（`needle_test.py`）、llama.cpp 参数组合测速（`bench_llamacpp.py`） |
+| `bench/` | 测速（`measure.py`）、工具调用 + 长文找暗号（`needle_test.py`）、llama.cpp 参数组合测速（`bench_llamacpp.py`）、模拟 agent 长对话测对话缓存（`cache_sim.py`） |
 | `results/benchmarks.md` | 整理后的实测表格 |
 | `results/raw/` | 测速脚本直接输出的原始记录，登记在 `results/raw/README.md` |
 | `results/env.md` | 硬件、驱动、软件版本 |

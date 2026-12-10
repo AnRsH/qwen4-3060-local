@@ -1,0 +1,42 @@
+# 对话缓存参数测试（Strata + MTP，256K），2026-12-10：--conversation-cache-mib 3072 --conversation-cache-min-free-mib 1536
+# 用 bench/cache_sim.py 模拟 agent：约 9.9 万 token 的主对话和约 4.7 万 token 的支线请求交替；测试端口 18910，测完恢复。已脱敏（用户目录、服务器 IP）。
+== 2026-12-10 22:24:49 停工作台千问
+千问已停止，显存和 GPU 锁已释放。
+== 测试实例 PID 1034815
+== 22:25:19 就绪，开始模拟
+开始 22:25:19 可用内存 4362 MiB
+主对话 第1步 prompt=99294 cached=0 用时=56.8s 可用内存=4176MiB
+支线     第1次 prompt=47344 cached=0 用时=25.7s 可用内存=3402MiB
+主对话 第2步 prompt=99349 cached=99290 用时=1.9s 可用内存=2793MiB
+支线     第2次 prompt=47344 cached=35505 用时=7.2s 可用内存=2625MiB
+主对话 第3步 prompt=99367 cached=99345 用时=1.6s 可用内存=1957MiB
+支线     第3次 prompt=47344 cached=35505 用时=7.0s 可用内存=2384MiB
+主对话 第4步 prompt=99385 cached=0 用时=57.0s 可用内存=2654MiB
+支线     第4次 prompt=47344 cached=35505 用时=7.0s 可用内存=3214MiB
+结束 22:28:03
+== 引擎日志摘录
+strata serve: prompt 99294 tokens = 0 reused + 99294 read in 55959 ms (1774.4 tok/s), 63 generated in 757 ms (83.3 tok/s)
+strata serve: conversation cache: parked 99356 tokens in 417.2 ms; parked=1 bytes=1746388288 evictions=0 snapshot_bytes=1746388288 reused_kv_bytes=0
+strata serve: prompt 47344 tokens = 0 reused + 47344 read in 25541 ms (1853.7 tok/s), 10 generated in 148 ms (67.6 tok/s)
+strata serve: conversation cache: parked 47353 tokens in 318.9 ms; parked=1 bytes=876024372 evictions=0 snapshot_bytes=876024372 reused_kv_bytes=0
+strata serve: conversation cache: restored 99290 tokens (checkpoint) in 142.1 ms; parked=1 bytes=2157727412
+strata serve: prompt 99349 tokens = 99290 reused + 59 read in 827 ms (71.4 tok/s), 80 generated in 1009 ms (79.3 tok/s)
+strata serve: conversation cache: parked 99428 tokens in 135.1 ms; parked=2 bytes=2666637352 evictions=0 snapshot_bytes=1790612980 reused_kv_bytes=1280418048
+strata serve: prompt 47344 tokens = 35505 reused + 11839 read in 7020 ms (1686.4 tok/s), 10 generated in 106 ms (94.1 tok/s)
+strata serve: conversation cache: parked 47353 tokens in 365.2 ms; parked=1 bytes=876024372 evictions=1 snapshot_bytes=876024372 reused_kv_bytes=0
+strata serve: conversation cache: restored 99345 tokens (checkpoint) in 130.7 ms; parked=1 bytes=2201697716
+strata serve: prompt 99367 tokens = 99345 reused + 22 read in 717 ms (30.7 tok/s), 80 generated in 855 ms (93.5 tok/s)
+strata serve: conversation cache: skip parking (physical RAM admission; need 443 MiB plus 1536 MiB floor, 1975 MiB available, source meminfo; evicted 0, 1 still parked; short by 4 MiB, more than the 1 parked hold (0 MiB), so none was evicted)
+strata serve: conversation cache: spilled 47353 tokens to the SSD tier (evicted from RAM, written in the background) in 1728.3 ms; on SSD 1, 835 MiB
+strata serve: prompt 47344 tokens = 35505 reused + 11839 read in 6864 ms (1724.9 tok/s), 10 generated in 101 ms (99.3 tok/s)
+strata serve: conversation cache: parked 47353 tokens in 99.4 ms; parked=2 bytes=1752048744 evictions=1 snapshot_bytes=876024372 reused_kv_bytes=0
+strata serve: prompt 99385 tokens = 0 reused + 99385 read in 56259 ms (1766.6 tok/s), 80 generated in 760 ms (105.2 tok/s)
+strata serve: conversation cache: skip parking (physical RAM admission; need 1666 MiB plus 1536 MiB floor, 3196 MiB available, source meminfo; evicted 0, 1 still parked; short by 6 MiB, more than the 1 parked hold (0 MiB), so none was evicted)
+strata serve: conversation cache: spilled 47353 tokens to the SSD tier (evicted from RAM, written in the background) in 512.1 ms; on SSD 2, 1670 MiB
+strata serve: prompt 47344 tokens = 35505 reused + 11839 read in 6890 ms (1718.3 tok/s), 10 generated in 100 ms (100.1 tok/s)
+== 22:28:03 停测试实例
+== 22:28:03 恢复工作台千问
+发现上次残留的千问进程，先清理。
+千问已就绪：http://<服务器IP>:18900（空闲 30 分钟自动退出，0 表示不自动退出）
+{"status": "ok", "max_context": 262144, "model": "qwen4-35b-a3b-ud-iq4_xs", "family": "qwen4", "images": true, "api_key": false, "image_generation": false, "loaded": true, "service": "strata"}
+== DONE 22:28:25
