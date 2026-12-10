@@ -39,6 +39,7 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 |---|---|
 | NVIDIA 12 GB 显卡 + 32 GB 内存 | 正好是本仓库实测的配置，继续 |
 | 显存 16～24 GB | 能跑，但本仓库没测过，速度数字不适用。照常继续，Strata 会自己按显存分配 |
+| RTX 50 系（Blackwell） | 本仓库的步骤能用，但 50 系可能有更快的选择（如 Basalt、开 MTP 的 llama.cpp），见 README「其他显卡和框架」一节的他人公开数据。把这些选项告诉用户，由用户决定，不要自行换框架 |
 | 显存 8 GB | 本仓库没测过。参考 [wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks)，那边用的是同一个 Strata 引擎 |
 | 内存 < 28 GiB | 不建议。Strata 运行时要常驻约 24 GB 内存，会频繁用交换空间、很慢 |
 | Windows | 本仓库没测过，`scripts/` 下的 bash 脚本不能直接用。如实告诉用户，按 README「Windows 用户」一节的指引走：Strata 有 Windows 版，模型文件和 `bench/` 下的测速脚本通用，但速度数字不能照搬 |

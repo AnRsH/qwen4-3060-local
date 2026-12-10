@@ -199,12 +199,44 @@ FEED_DIR=/path/to/feed ./scripts/install-strata.sh
 
 **驱动版本**：CUDA 13 版引擎要求驱动 580 以上；CUDA 12 版要求 575.51 以上（Strata 自带的说明）。更老的驱动要先升级。
 
+## 其他显卡和框架（他人公开数据，本仓库未实测）
+
+**这一节的数字都不是我们测的**，是别人在网上公开的实测，截至 2026-12-10（模型 12-04 才发布，各框架更新很快）。每条都附原文链接；「已核对原文」表示我们读过原始报告，确认数字和配置确实是那样写的，但没有复测。各家测法、提示、上下文、投机解码设置都不同，**不能直接横比**，只能看大致档位。
+
+**关键看显存**：12～16 GB 的卡放不下模型，要「专家放内存、显卡缓存常用专家」；32 GB 的 5090 能把 4 位量化的模型主体整个放进显存，换成全显卡框架会快很多。50 系（Blackwell）还能用 NVFP4，也就是 FP4 硬件加速（社区量化包，不是 Qwen 官方格式）。
+
+### RTX 5060 Ti 16 GB（单卡）
+
+| 框架 | 写字速度 | 配置要点 | 来源 |
+|---|---|---|---|
+| [Basalt](https://github.com/jesdga95/basalt)（Strata 的 50 系专用分支，MIT） | 日常 100～155 tok/s，4.85 万上下文时 86，长推理最高 180 | NVFP4 模型包，32 GB 内存，Windows | [HF 讨论 #93](https://huggingface.co/Qwen/Qwen4-35B-A3B/discussions/93)，已核对原文 |
+| llama.cpp + MTP | 短提示 132 tok/s，1477 token 提示 125 | 64K 上下文，内存 29 GiB | [arczhi/5060ti-qwen4](https://github.com/arczhi/5060ti-qwen4)，已核对原文 |
+| Strata + MTP | 短上下文 94～116 tok/s，3.15 万上下文 81～98 | UD-Q4_K_M，PCIe 3.0 x8 老主板，内存 125 GB | [Strata issue #8274](https://github.com/Niko1221/Strata/issues/8274)，已核对原文 |
+| SGLang（Paged Experts） | 官方账号称 16 GB Blackwell 102 tok/s | 官方文档标为实验性配方，要 64 GB 内存 | [SGLang 文档](https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B.md)，已核对文档 |
+
+在 50 系上，Basalt 是目前公开数据里最快的一档，也有 Windows 版；Strata 和开了 MTP 的 llama.cpp 都在 100 tok/s 上下。llama.cpp **不开 MTP** 会慢很多（有人在 256K 上下文下只有约 19 tok/s）。
+
+**网上「5060 Ti 跑五六百 tok/s」的说法**：我们没找到单张 5060 Ti 16 GB 达到这个数的可信报告。五六百的数字基本都来自 5090、双卡、多请求并发的总吞吐，或者是估算网站算出来的，转述时很容易被张冠李戴。看到这类数字，先确认是哪张卡、几个请求同时跑、开没开投机解码。
+
+### RTX 5090 32 GB（单卡、单请求）
+
+| 框架 | 写字速度 | 配置要点 | 来源 |
+|---|---|---|---|
+| SGLang | 不投机 195 tok/s；MTP 平均 329；DFlash2 平均 380（数学题 554，开放问答 257） | RadixArk NVFP4，要用 SGLang 的 `qwen4` 分支（主线版本会拒绝 5090 配方） | [SGLang issue #56209](https://github.com/sgl-project/sglang/issues/56209)，已核对原文 |
+| llama.cpp（原版） | 204 tok/s（tg128） | UD-Q4_K_XL | [HF 博客](https://huggingface.co/blog/Abdelkareem/qwen4-35b-a3b-at-the-silicon-limit-32-gb-rtx-5090)，已核对原文 |
+| vLLM | — | 官方 FP8 版本模型本体 39.7 GB，单张 32 GB 放不下 | [vLLM 博客](https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b)，已核对原文 |
+
+Basalt 在 5090 上也有 500 tok/s 以上的个人帖子，但我们没能核对原文，暂不列入。
+
+**投机解码的速度很看题目**：同一张 5090、同一个配置，数学题能到 554，开放式问答只有 257。宣传里的最高数字往往是最好的题型。
+
 ## Windows 用户
 
 **本仓库只在 Linux 上测过**，下面这些在 Windows 上没有实测，速度也不能照搬（Windows 的显存管理和内存锁页和 Linux 不同）。能直接参考的有：
 
 - **Strata 有 Windows 版**：它的签名发布源里有 Windows x86_64 的 CUDA 12 / CUDA 13 引擎包，安装方法见 [Strata 发布页](https://github.com/Niko1221/Strata/releases) 和它自己的说明。
 - **有人在 Windows 上跑通过**：[wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks) 是 8 GB 显卡 + Windows，用的是同一个 Strata 引擎，可以参考它的参数。
+- **50 系显卡**：[Basalt](https://github.com/jesdga95/basalt) 有现成的 Windows x64 版，上面「其他显卡和框架」一节里有人用 5060 Ti 16 GB + Windows 跑出 100～155 tok/s（他人数据）。Basalt 用自己的模型文件，下面的校验值不适用。
 - **模型文件通用**：用浏览器或下载工具从 [Hugging Face](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)（国内可换 hf-mirror.com）下载 [checksums.sha256](checksums.sha256) 里列的三个文件，在 PowerShell 里用 `Get-FileHash -Algorithm SHA256 <文件名>` 和清单逐个对一遍。
 - **测速脚本通用**：`bench/measure.py`、`bench/needle_test.py` 只用 Python 标准库，在 Windows 上可以直接拿来测自己的服务，和本仓库的数字对照。
 - `scripts/` 下的 bash 脚本是给 Linux 写的，Windows 上不能直接用（WSL 里也没测过）。
@@ -215,7 +247,7 @@ FEED_DIR=/path/to/feed ./scripts/install-strata.sh
 
 - **速度测得不多**：每组参数只测了 1～2 次，没有统计波动范围；单次之间写字速度大约有 ±5% 的差异。原始记录都在 [results/raw/](results/raw/)。
 - **质量没有系统评测**：没有跑 MMLU、GSM8K、困惑度之类的基准。目前只有「10 万 token 长文找暗号」和几道自己出的题（见 [results/benchmarks.md](results/benchmarks.md) 第五节）。IQ4_XS 量化、KV 压缩到 4 位（llama.cpp 方案）对回答质量有多大影响，没有量化过。
-- **只在一台机器上测过**：换成别的 CPU、内存或 PCIe 版本，速度会不同。只测过 Linux，Windows 见上面的[指引](#windows-用户)。
+- **只在一台机器上测过**：换成别的 CPU、内存或 PCIe 版本，速度会不同。只测过 Linux，Windows 见上面的[指引](#windows-用户)；别的显卡见[他人公开数据](#其他显卡和框架他人公开数据本仓库未实测)。
 - **一次只处理一个请求**：不适合多人同时使用的场景。
 
 ## 踩过的坑
