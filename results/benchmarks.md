@@ -1,6 +1,6 @@
 # 实测数据
 
-测试机：RTX 3060 12GB（驱动 595，CUDA 13.2）、Intel i5-10400F（6 核 12 线程）、30 GB DDR4、NVMe SSD、Ubuntu 26.04。
+测试机：RTX 3060 12GB（驱动 595，CUDA 13.2）、Intel i5-10400F（6 核 12 线程）、32 GB DDR4-2666、NVMe SSD、Ubuntu 26.04。
 模型：Qwen4-35B-A3B，Unsloth UD-IQ4_XS（权重 20.5 GB + PLE 表 11.5 GB）+ mmproj-BF16。
 上下文统一 128K。数字都来自这台机器，没有外推。
 

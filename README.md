@@ -1,6 +1,6 @@
 # 单张 RTX 3060 12GB 本地跑千问 4：约 105 tok/s
 
-在一张 RTX 3060 12GB、一颗 i5-10400F、30 GB 内存的 Linux 服务器上，本地部署 **Qwen4-35B-A3B**（阿里 2026-12 开源的 MoE 模型）：
+在一张 RTX 3060 12GB、一颗 i5-10400F、32 GB DDR4-2666 内存的 Linux 服务器上，本地部署 **Qwen4-35B-A3B**（阿里 2026-12 开源的 MoE 模型）：
 
 - **写字约 105 tok/s**（短问题，Strata 引擎 + MTP 草稿层）
 - **读提示约 1950 tok/s**，128K 上下文
@@ -27,7 +27,7 @@
 |---|---|
 | 显卡 | NVIDIA RTX 3060 12GB（驱动 595，支持 CUDA 13） |
 | CPU | Intel i5-10400F，6 核 12 线程 |
-| 内存 | 30 GB DDR4 |
+| 内存 | 32 GB DDR4-2666（系统显示可用约 30 GiB） |
 | 硬盘 | NVMe SSD（模型约 33 GB，Strata 另需约 20 GB 预处理文件） |
 | 系统 | Ubuntu 26.04 |
 | 模型 | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) 的 UD-IQ4_XS + mmproj-BF16 |
