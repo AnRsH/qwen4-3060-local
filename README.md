@@ -6,11 +6,13 @@
 - **读提示约 1950 tok/s**，默认 256K 上下文；**实测可开到 1M**（KV 改 q4_0，塞进 94.7 万 token 仍能找到暗号，之后写字约 56 tok/s），见[长上下文](#长上下文256k--512k--1m)
 - 能**看图**、能**调用工具**，提供 OpenAI / Anthropic 两种兼容接口，可以直接接到 agent 上用（一次处理一个请求）
 
+> ⚠️ **模型运行时，这台电脑基本只能干这一件事**：生成文字时 6 个物理核全部 100%、GPU 100%；就算没有请求，显存也占了 11.3 / 12 GB，内存只剩约 4 GB。它适合当一台专用的「模型服务器」，从别的电脑上调用，不适合一边跑模型一边在同一台电脑上工作或玩游戏。详见[运行时这台电脑还能做什么](#运行时这台电脑还能做什么)。
+
 这份仓库记录了完整过程：从 llama.cpp 的 36 tok/s 一步步调到 105 tok/s，每一步都有实测数据，原始记录在 [results/raw/](results/raw/)。
 
 > 配置偏普通（CPU 和内存都不强），整机配件约 5000 元（多为二手）。专家放在内存里由 CPU 计算，速度对 CPU 和内存带宽很敏感：同为 3060 12GB + 32 GB 双通道内存 + 6 核以上 CPU 的机器，大致在同一档；内存更快（如 DDR4-3200）的可能更快，单通道或更慢的 CPU 会明显变慢。
 
-**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–96 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 256K context by default (tested up to 1M with q4_0 KV: needle found in a 947K-token prompt, ~56 tok/s decode afterwards), vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Scripts, raw logs and the full tuning path are in this repo.
+**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–96 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 256K context by default (tested up to 1M with q4_0 KV: needle found in a 947K-token prompt, ~56 tok/s decode afterwards), vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Note: while it runs, the machine is effectively dedicated to the model (during generation all 6 physical cores and the GPU sit at 100%; even when idle it holds 11.3 GB of VRAM and ~24 GB of RAM), so serve it from a separate box and call it over the LAN. Scripts, raw logs and the full tuning path are in this repo.
 
 ## 成绩
 
@@ -304,6 +306,25 @@ Basalt 在 5090 上也有 500 tok/s 以上的个人帖子，但我们没能核�
 - `scripts/` 下的 bash 脚本是给 Linux 写的，Windows 上不能直接用（WSL 里也没测过）。
 
 如果你在 Windows 上测出了数据，欢迎提 issue 或 PR 补充，测法和要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 运行时这台电脑还能做什么
+
+作者的服务器平时不接显示器，从别的电脑上调用，所以这套配置是**把整台机器都给模型用**的。2026-12-11 在这台机器上实测（[原始记录](results/raw/strata-host-load-20261211.txt)）：
+
+| 状态 | CPU（6 核 12 线程） | 内存（32 GB） | 显卡（12 GB） | 对其他程序的影响 |
+|---|---|---|---|---|
+| 模型已加载、空闲 | 基本是 0 | 可用只剩约 4.3 GB | 显存已占 11.3 GB，GPU 0% | 轻度使用（终端、浏览网页）还行；吃内存或吃显卡的程序（游戏、剪视频、另一个模型）跑不了 |
+| 正在生成文字 | **6 个物理核全部 100%**，另外 6 个超线程空着 | 约 4.3 GB，长对话时会降到约 2 GB | **GPU 100%** | 同样一段单线程小计算从 0.12 秒变成 0.19 秒（慢约 60%）；界面会明显卡顿 |
+
+原因：
+- **CPU**：专家放在内存里由 CPU 计算，Strata 给每个物理核放一个工作线程，生成时把物理核全部占满，这正是它快的原因。
+- **内存**：所有专家常驻内存，加上 256K 的 KV 和对话缓存，常驻约 24 GB。
+- **显存**：显卡里尽量多缓存常用专家，几乎占满，留给桌面和其他程序的显存很少。
+
+想在同一台电脑上干别的活：
+- **用完就停**：`./scripts/launch-strata.sh stop`，内存和显存会全部释放。作者用一个脚本让它空闲 30 分钟自动退出，用的时候再启动（约 20～30 秒就绪）。
+- **少占一点**：退回 128K 上下文（少锁约 1.3 GB 内存）、去掉对话缓存参数，都能多留些内存，但长对话会变慢。CPU 和显存的占用，本仓库没有试过降下来之后速度会掉多少。
+- **最好的办法**是像作者这样，把它放在一台单独的机器上，从局域网调用（见[局域网访问](#局域网访问让家里其他电脑手机也能用)）。
 
 ## 局限
 
