@@ -9,26 +9,26 @@
 | 阶段 | 写字（tok/s） | 读提示（tok/s） | 说明 |
 |---|---|---|---|
 | llama.cpp，只调 `--n-cpu-moe` | 36 | 440～510 | 起点 |
-| llama.cpp 调参 | 45～50 | 950～1120 | 专家缓存 + KV q4_0 + 大批次 |
+| llama.cpp 调参 | 40～50 | 950～1120 | 专家缓存 + KV q4_0 + 大批次 |
 | Strata 0.1.77 | 77～81 | 约 2000 | 默认参数 |
-| **Strata 0.1.77 + MTP** | **101～109** | 约 1950 | MTP 草稿接受率 63% |
+| **Strata 0.1.77 + MTP** | **97～111** | 约 1950 | MTP 草稿接受率 63% |
 
-最后两行和 llama.cpp 调参那一行，用的是同一个脚本 `bench/measure.py`（流式输出、预热后换不同问题测）。
-第一行来自早期的 llama-server `timings` 字段，测法略有不同，仅作参考。
+最后两行和 llama.cpp 调参那一行，用的是同一个脚本 `bench/measure.py`（流式输出、预热后换不同问题测）：`raw/measure-outputs-20261210.txt`、`raw/measure-outputs-20261210-v2.txt`、`raw/strata-256k-measure-20261210.txt`。llama.cpp 调参的写字速度在不同组合间是 40～51（`raw/llamacpp-combos-round2/3`），仓库默认组合（缓存 4500）实测 40.3 / 47.8。
+第一行：写字 36 来自 `raw/llamacpp-ncmoe-sweep-128k-20261208.csv`（`timings` 字段，`--n-cpu-moe 28`）；读提示 440～510 来自长提示（`raw/llamacpp-longctx-untuned-20261208.jsonl` 的 438～441 和 round2 组合 A 的 509）。同一个 CSV 里 2050 token 短提示的读提示是 547～651，短提示读得更快，不能直接比。
 
 ## 二、Strata + MTP 详细
 
 | 项目 | 结果 |
 |---|---|
-| 短问题写字 | 101～109 tok/s |
+| 短问题写字 | 97～111 tok/s（三次测量合并） |
 | 读 1.9 万 token 长提示 | 9.7 秒（约 1950 tok/s） |
-| 长提示之后写字 | 80～89 tok/s |
+| 长提示之后写字 | 80～96 tok/s |
 | 看图（800 px 图 + 问题） | 4.1 秒，写字 93 tok/s |
 | 8 万 token 长文正中间藏暗号 | 44 秒读完，找到 |
 | 工具调用 | 正常 |
 | 显存 | 约 11.3 GB（MTP 草稿层占约 0.9 GB，看图走 CPU 不占显存） |
-| 内存 | 运行时约占 20 GB |
-| 冷启动到可用 | 约 30 秒 |
+| 内存 | 常驻约 24 GB（256K：引擎 23.1 GB + 读图 1.0 GB + 服务层 0.2 GB） |
+| 冷启动到可用 | 20.3 秒（模型文件已在系统缓存里时；刚开机会更久） |
 
 ## 三、llama.cpp 参数组合（`bench/bench_llamacpp.py`）
 
@@ -47,12 +47,17 @@
 - **MTP（llama.cpp）**：草稿深度 1 接受率 49%、深度 2 接受率 38%，没有提速，还多占约 1 GB 显存。
 - `--moe-cache-cpu-share 0.5`：和不开几乎一样。
 
-## 四、长上下文（llama.cpp 调参后）
+## 四、长上下文（llama.cpp）
 
-| 塞进去的 token | 读完用时 | 之后写字 | 找到暗号 |
-|---|---|---|---|
-| 3.5 万 | 36 秒 | 31 tok/s | 是 |
-| 10 万 | 105 秒 | 24 tok/s | 是 |
+| 配置 | 塞进去的 token | 读完用时 | 之后写字 | 找到暗号 |
+|---|---|---|---|---|
+| 调参前（`--n-cpu-moe 28`，KV q8_0） | 3.5 万 | 79 秒（438 tok/s） | 30 tok/s | 是 |
+| 调参前 | 6.4 万 | 145 秒 | 26 tok/s | 是 |
+| 调参前 | 10 万 | 229 秒 | 22 tok/s | 是 |
+| 调参后（缓存 4500 + KV q4_0 + 大批次） | 3.5 万 | 36 秒（953 tok/s） | 31 tok/s | 是 |
+| 调参后 | 10 万 | 105 秒（956 tok/s） | 24 tok/s | 是 |
+
+原始记录：调参前 `raw/llamacpp-longctx-untuned-20261208.jsonl`，调参后 `raw/llamacpp-longctx-tuned-20261210.txt`（调参后只测了两档）。
 
 ## 五、能力抽测（Strata + MTP，DeepSeek Harness 里跑）
 

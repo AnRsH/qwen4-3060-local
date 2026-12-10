@@ -38,6 +38,6 @@
 
 ## 当前默认配置（改动时注意保持一致）
 
-- 引擎：Strata + MTP 草稿层（`--mtp on`），看图开启，单并发（`--parallel 1`）。
+- 引擎：Strata + MTP 草稿层（`--mtp on`），看图开启，单并发（`launch-strata.sh` 默认 `--parallel 1`）。
 - 上下文：256K，KV int8。1M 需要 `KV=q4_0`，否则 32 GB 内存装不下。
 - 以下几处要保持一致：README 的「成绩」「长上下文」两节、`results/benchmarks.md`、`scripts/launch-strata.sh` 的默认值。

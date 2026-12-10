@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 备选方案：用 llama.cpp 启动千问 4（调参后约 45～50 tok/s；Strata + MTP 约 105 tok/s）。
+# 备选方案：用 llama.cpp 启动千问 4（调参后约 40～50 tok/s；Strata + MTP 约 105 tok/s）。上下文固定 128K。
 # 需要 llama.cpp b12969 或更新（含 Qwen4 支持）。官方 Release 有编译好的 CUDA 版：
 #   llama-<版本>-bin-ubuntu-cuda-12.8-x64.tar.gz 和 cudart-llama-<版本>-bin-ubuntu-cuda-12.8-x64.tar.gz
 #   解压到同一个目录，把 cudart 里的库拷到 llama-server 旁边。
@@ -15,6 +15,11 @@ LLAMA_DIR="${LLAMA_DIR:-$HOME/llama.cpp}"
 QWEN4_HOME="${QWEN4_HOME:-$HOME/qwen4}"
 M="$QWEN4_HOME/models/UD-IQ4_XS"
 
+if [[ ! -x "$LLAMA_DIR/llama-server" ]]; then
+  echo "在 $LLAMA_DIR 找不到 llama-server。请先按 README「备选：llama.cpp」下载并解压 llama.cpp，"
+  echo "或者用 LLAMA_DIR=<llama-server 所在目录> 指定。"
+  exit 1
+fi
 cd "$LLAMA_DIR"
 export LD_LIBRARY_PATH="$LLAMA_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # 这是官方推荐的聊天默认值；接 agent / 工具调用可在请求里调低 temperature

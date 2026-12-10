@@ -29,8 +29,10 @@ elif gpus=$(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
     driver=${driver//[[:space:]]/}
     major=${driver%%.*}
     hint=''
-    if [[ $major =~ ^[0-9]+$ ]] && (( major < 580 )); then
-      hint='，Strata 请用 cuda12 引擎'
+    if [[ $major =~ ^[0-9]+$ ]] && (( major < 575 )); then
+      hint='，低于 575：Strata 不支持，需要先升级驱动'
+    elif [[ $major =~ ^[0-9]+$ ]] && (( major < 580 )); then
+      hint='，Strata 要用 cuda12 版引擎（见 README「离线安装」）'
     fi
     ok "${name}，显存 $vram MiB，驱动 $driver$hint"
     if [[ $vram =~ ^[0-9]+$ ]] && (( vram > max_vram )); then

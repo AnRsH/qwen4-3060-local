@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# 安装 Strata 终端版（不需要 sudo，装在用户目录），并校验安装脚本的 SHA-256。
+# 安装 Strata 终端版（不需要 sudo，装在用户目录）。本脚本校验安装脚本的 SHA-256；
+# 发布签名由 Strata 官方 install.sh 自己校验（strata update --check），不通过会拒绝安装。
 #
 # 用法:
 #   ./install-strata.sh                 # 在线安装（服务器能顺畅访问 GitHub 时）
 #   FEED_DIR=/path/to/feed ./install-strata.sh
 #       # 离线安装：先在别的电脑上把发布文件下载到 FEED_DIR，再拷过来（见 README「离线安装」）
+#       # 临时发布源默认监听 127.0.0.1:8099，被占用时用 FEED_PORT=<端口> 换一个
 #
 # 安装位置: $STRATA_DATA_DIR（默认 $HOME/strata/data），命令在 $STRATA_BIN_DIR（默认 $HOME/strata/bin）
 set -euo pipefail
@@ -18,10 +20,18 @@ trap 'rm -rf "$WORK"; [[ -n "${FEED_PID:-}" ]] && kill "$FEED_PID" 2>/dev/null |
 if [[ -n "${FEED_DIR:-}" ]]; then
   # 离线：用本机小 HTTP 服务把 FEED_DIR 当作发布源，只监听 127.0.0.1
   cp "$FEED_DIR/install.sh" "$FEED_DIR/SHA256SUMS.txt" "$WORK/"
-  python3 -m http.server 8099 --bind 127.0.0.1 --directory "$FEED_DIR" >/dev/null 2>&1 &
+  port="${FEED_PORT:-8099}"
+  python3 -m http.server "$port" --bind 127.0.0.1 --directory "$FEED_DIR" >/dev/null 2>&1 &
   FEED_PID=$!
-  sleep 1
-  export STRATA_FEED="http://127.0.0.1:8099"
+  export STRATA_FEED="http://127.0.0.1:$port"
+  for _ in $(seq 1 20); do
+    curl -fsS -o /dev/null "$STRATA_FEED/install.sh" 2>/dev/null && break
+    if ! kill -0 "$FEED_PID" 2>/dev/null; then
+      echo "本地发布源起不来（端口 $port 可能被占用），用 FEED_PORT=<别的端口> 重试"; exit 1
+    fi
+    sleep 0.5
+  done
+  curl -fsS -o /dev/null "$STRATA_FEED/install.sh" || { echo "本地发布源 $STRATA_FEED 没有响应"; exit 1; }
 else
   BASE="https://github.com/Niko1221/Strata/releases/download/$VERSION"
   curl -fsSL --connect-timeout 15 --max-time 600 --retry 3 -o "$WORK/install.sh" "$BASE/install.sh"

@@ -16,10 +16,12 @@
 
 | 阶段 | 写字（tok/s） | 读提示（tok/s） |
 |---|---|---|
-| llama.cpp 默认思路（只调 `--n-cpu-moe`） | 36 | 约 450 |
-| llama.cpp 调参（专家缓存 + KV q4_0 + 大批次） | 45～50 | 约 1000 |
+| llama.cpp 默认思路（只调 `--n-cpu-moe`） | 36 | 440～510 |
+| llama.cpp 调参（专家缓存 + KV q4_0 + 大批次） | 40～50 | 950～1120 |
 | 换成 Strata | 77～81 | 约 2000 |
-| **Strata + MTP** | **101～109** | 约 1950 |
+| **Strata + MTP** | **97～111** | 约 1950 |
+
+读提示速度都是在约 1.7～1.9 万 token 的长提示上测的；写字速度单次之间有约 ±5% 的波动。
 
 详细数据、测法和能力抽测见 [results/benchmarks.md](results/benchmarks.md)，原始记录见 [results/raw/](results/raw/)，软件版本和硬件见 [results/env.md](results/env.md)。
 
@@ -43,7 +45,7 @@
 
 > 价格是作者实际购入价，多为二手，仅供参考；主板是自有库存，价格按 2026 年底二手行情估算。配件价格变化快，以你购买时的行情为准。
 
-**最低要求（估计）**：12 GB 显存的 NVIDIA 显卡、32 GB 左右内存。Strata 运行时要占约 20 GB 内存，内存紧张时会用到交换空间、变慢。
+**最低要求（估计）**：12 GB 显存的 NVIDIA 显卡、32 GB 左右内存。Strata 运行时常驻约 24 GB 内存（256K 上下文实测：引擎 23.1 GB + 读图 1.0 GB），内存紧张时会用到交换空间、变慢。
 
 ## 快速开始（推荐：Strata + MTP）
 
@@ -92,7 +94,9 @@ export STRATA_DATA_DIR=~/strata/data
 ./scripts/launch-strata.sh
 ```
 
-第一次启动会根据模型生成约 20 GB 的预处理文件和 MTP 草稿文件（要从 Qwen 官方仓库按范围下载一小部分数据，默认走镜像），需要几分钟。之后每次启动约 30 秒。
+第一次启动会根据模型生成约 20 GB 的预处理文件和 MTP 草稿文件（要从 Qwen 官方仓库按范围下载一小部分数据，默认走镜像），需要几分钟。之后每次启动约 20～30 秒（实测 20.3 秒，模型文件已在系统缓存里时；刚开机时会更久）。
+
+脚本启动后会立刻返回，模型还在后台加载。用 `curl -s http://127.0.0.1:18900/health` 检查，看到 `"loaded": true` 才算就绪；第一次启动要等几分钟。
 
 启动后：
 
@@ -109,7 +113,7 @@ export STRATA_DATA_DIR=~/strata/data
 ~/strata/bin/strata connect claude-code --check
 ```
 
-**一次只处理一个请求**：12 GB 显卡上按单并发运行（Strata `--parallel 1`，llama.cpp `-np 1`），多个客户端同时请求会排队。
+**一次只处理一个请求**：12 GB 显卡上按单并发运行（`launch-strata.sh` 默认传 `--parallel 1`，llama.cpp `-np 1`），多个客户端同时请求会排队。所有实测数据都是单并发下测的。
 
 ### 4. 测速
 
@@ -145,7 +149,7 @@ python3 bench/needle_test.py http://127.0.0.1:18900/v1 # 工具调用 + 8 万 to
 
 - 读完后的写字速度只生成了 40～50 个 token，是粗略数字。
 - 1M 用默认的 int8 要约 10 GiB 内存，32 GB 的机器装不下，必须改 q4_0（记忆精度更低；找暗号没问题，对复杂长文理解的影响没测）。
-- 开大上下文**不影响平时短对话的速度**：改成 256K 后重测，短问题仍是 96～109 tok/s。只有真的塞满时才变慢。
+- 开大上下文**不影响平时短对话的速度**：改成 256K 后重测，短问题 100.6～109.1 tok/s（[原始记录](results/raw/strata-256k-measure-20261210.txt)）。只有真的塞满时才变慢。
 - KV 内存是启动时就锁住的，不管用没用到都占着。512K 和 1M 下可用内存只剩 2～3 GB，机器上还跑别的服务的话要小心。
 - 测试时为了省事是直接改运行配置的 `--max-context`/`--kv` 起的服务；用启动脚本的话是 `CONTEXT=512k ./scripts/launch-strata.sh`、`CONTEXT=1m KV=q4_0 ./scripts/launch-strata.sh`（`--plan` 预演确认能识别，正式启动没用脚本测过）。
 
@@ -153,7 +157,9 @@ python3 bench/needle_test.py http://127.0.0.1:18900/v1 # 工具调用 + 8 万 to
 
 ## 备选：llama.cpp
 
-不想装 Strata，可以用 llama.cpp（b12969 或更新），调参后约 45～50 tok/s：
+不想装 Strata，可以用 llama.cpp（b12969 或更新），调参后约 40～50 tok/s。
+
+先装 llama.cpp：在 [llama.cpp 发布页](https://github.com/ggml-org/llama.cpp/releases) 下载同一版本的 `llama-<版本>-bin-ubuntu-cuda-12.8-x64.tar.gz` 和 `cudart-llama-<版本>-bin-ubuntu-cuda-12.8-x64.tar.gz`，解压到同一个目录（比如 `~/llama.cpp`），把 cudart 包里的库文件拷到 `llama-server` 旁边。然后：
 
 ```bash
 LLAMA_DIR=~/llama.cpp ./scripts/serve-llamacpp.sh
@@ -180,7 +186,7 @@ LLAMA_DIR=~/llama.cpp ./scripts/serve-llamacpp.sh
 install-manifest.txt   install.sh   SHA256SUMS.txt   latest.json
 strata-feed.json       strata-feed.json.sig
 strata-control-0.1.78-linux-x86_64.tar.gz
-strata-q4-lite-0.1.77-linux-x86_64-cuda-cuda13.tar.gz   # 驱动 580 以下用 cuda12 版
+strata-q4-lite-0.1.77-linux-x86_64-cuda-cuda13.tar.gz   # 驱动 575～579 换成同版本的 cuda-cuda12 包
 ```
 
 然后：
@@ -189,7 +195,9 @@ strata-q4-lite-0.1.77-linux-x86_64-cuda-cuda13.tar.gz   # 驱动 580 以下用 c
 FEED_DIR=/path/to/feed ./scripts/install-strata.sh
 ```
 
-脚本会在本机起一个只监听 127.0.0.1 的小 HTTP 服务当发布源。安装过程照样校验 SHA-256 和发布签名。
+脚本会在本机起一个只监听 127.0.0.1 的小 HTTP 服务当发布源（默认端口 8099，被占用时用 `FEED_PORT=<端口>` 换一个）。本脚本校验 `install.sh` 的 SHA-256；发布签名由 Strata 官方的 `install.sh` 校验（`strata update --check`），签名不通过它会拒绝安装。
+
+**驱动版本**：CUDA 13 版引擎要求驱动 580 以上；CUDA 12 版要求 575.51 以上（Strata 自带的说明）。更老的驱动要先升级。
 
 ## 局限
 
@@ -202,7 +210,8 @@ FEED_DIR=/path/to/feed ./scripts/install-strata.sh
 
 - **国内连不上 Hugging Face**：模型下载和 Strata 生成 MTP 草稿层都支持 `HF_ENDPOINT=https://hf-mirror.com`。镜像对单个连接限速，多个文件并行下载能快好几倍。
 - **校验要绕过页缓存**：我们遇到过 20 GB 的文件刚下完时校验正确，几分钟后变错，最后查到只有**一个比特**翻转，疑似内存不稳定。所以 `download-model.sh` 用 `dd iflag=direct` 直接读盘校验。遇到类似情况，建议跑一下 memtest86+。
-- **Strata 吃内存**：运行时约 20 GB，和其他服务一起跑时要留意内存余量。
+- **Strata 吃内存**：256K 上下文时常驻约 24 GB，和其他服务一起跑时要留意内存余量。
+- **长对话每步都从头重读**：Strata 的对话缓存预算默认按剩余内存自动定，32 GB 机器上可能只有 1 GB 左右，8 万 token 以上的对话存不下，agent 每走一步都要重读几十秒。可以在运行配置的引擎参数里加 `--conversation-cache-mib 3072 --conversation-cache-min-free-mib 1024`（作者实测 9.9 万 token 的对话每步只需约 1.5 秒；代价是长对话时可用内存降到约 2 GB）。
 - **Strata 的进程结构**：服务层下面有文字引擎和看图引擎两个子进程，各自在独立的进程组里，但同属一个会话。要用脚本管理它（比如空闲自动退出），停止时给服务层发 SIGTERM，它会把两个引擎一起关掉；清理残留进程要按会话（session id）找，不能只按进程组。
 - **局域网访问**：`ACCESS=lan` 时 Strata 默认要求设置 API key，这是好事。只在可信的局域网里用、并且防火墙只放行内网网段，才考虑 `--no-api-key`。
 

@@ -1,0 +1,19 @@
+# 正式配置（Strata 0.2.29 / 引擎 0.1.77，MTP 开，256K，KV int8，对话缓存 3072 MiB）冷启动、内存、测速原始输出，2026-12-10 23:19:05
+## 冷启动：qwenctl start 到 /health 返回 loaded=true，用时 20.3 秒（模型文件已在页缓存里时）
+## 空闲时进程常驻内存（RSS）
+    182 MiB  ~/apps/strata/data/terminal/0.1.78/python/bin/python3.12
+   1048 MiB  ~/.local/share/strata/components/shapes/q4_lite/engine/0.1.77-linux-x86_64-cuda-cuda13/strata-vision
+  23130 MiB  ~/.local/share/strata/components/shapes/q4_lite/engine/0.1.77-linux-x86_64-cuda-cuda13/strata
+               total        used        free      shared  buff/cache   available
+内存：         31427       27099         401        3626        7991        4328
+memory.used [MiB]
+11328 MiB
+## bench/measure.py 输出
+预热 {'prompt_tokens': 38, 'cached_tokens': 0, '输出token': 300, '首字秒': 0.35, '写字tok/s': 85.6, '开头': '# 西湖四季  西湖之美，在于四时各异、步步成景。  春日里'}
+短问题 {'prompt_tokens': 39, 'cached_tokens': 0, '输出token': 291, '首字秒': 0.27, '写字tok/s': 100.6, '开头': '光合作用是绿色植物、藻类和某些细菌利用光能将二氧化碳和水转化'}
+短问题 {'prompt_tokens': 45, 'cached_tokens': 0, '输出token': 300, '首字秒': 0.33, '写字tok/s': 109.1, '开头': '# Python 回文判断函数  ## 代码实现  ```p'}
+长提示 {'prompt_tokens': 18986, 'cached_tokens': 0, '输出token': 119, '首字秒': 9.67, '写字tok/s': 91.8, '开头': '运行编号 dc45d40a-fb0b-4cca-b7ef-5', '读取tok/s': 1963.4}
+## 测速后进程常驻内存（RSS）
+    183 MiB  ~/apps/strata/data/terminal/0.1.78/python/bin/python3.12
+   1048 MiB  ~/.local/share/strata/components/shapes/q4_lite/engine/0.1.77-linux-x86_64-cuda-cuda13/strata-vision
+  23203 MiB  ~/.local/share/strata/components/shapes/q4_lite/engine/0.1.77-linux-x86_64-cuda-cuda13/strata

@@ -27,7 +27,7 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 ```
 
 **成功标准**：最后一行是「汇总：N 项通过，0 项失败」，退出码为 0。`doctor.sh` 会检查这些：
-- Bash ≥ 4，curl、python3、sha256sum、dd 这几个命令都在；
+- Bash ≥ 4，curl、python3、sha256sum、dd、ss 这几个命令都在；
 - nvidia-smi 能用，单卡显存 ≥ 11000 MiB；
 - 内存 ≥ 28 GiB；
 - 模型目录所在分区剩余 ≥ 60 GB；
@@ -40,10 +40,11 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 | NVIDIA 12 GB 显卡 + 32 GB 内存 | 正好是本仓库实测的配置，继续 |
 | 显存 16～24 GB | 能跑，但本仓库没测过，速度数字不适用。照常继续，Strata 会自己按显存分配 |
 | 显存 8 GB | 本仓库没测过。参考 [wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks)，那边用的是同一个 Strata 引擎 |
-| 内存 < 28 GiB | 不建议。Strata 运行时要常驻约 20 GB 内存，会频繁用交换空间、很慢 |
+| 内存 < 28 GiB | 不建议。Strata 运行时要常驻约 24 GB 内存，会频繁用交换空间、很慢 |
 | AMD / Intel 显卡、Windows、macOS | 本仓库没测过，如实告诉用户。Strata 本身支持其他后端，但这里的脚本和数字不适用 |
-| NVIDIA 驱动低于 580 | 要用 CUDA 12 版的 Strata 引擎（见 README「离线安装」） |
-| 端口 18900 被占 | 问用户换哪个端口，后面所有步骤都加上 `PORT=<端口>` |
+| NVIDIA 驱动 575～579 | 要用 CUDA 12 版的 Strata 引擎：离线安装时把 FEED_DIR 里的 cuda13 包换成同版本的 cuda12 包（见 README「离线安装」）；在线安装没在这种驱动上测过，装完用 `strata --version` 和第 4 步确认 |
+| NVIDIA 驱动低于 575 | Strata 不支持，告诉用户要先升级驱动（需要 sudo，先问） |
+| 端口 18900 被占 | 问用户换哪个端口，后面所有步骤都加上 `PORT=<端口>`，第 4、5 步命令和地址里的 18900 也要换成它 |
 | 磁盘不够 | 问用户换哪个目录，后面所有步骤都加上 `QWEN4_HOME=<目录>` |
 
 ## 第 1 步：下载模型
@@ -64,7 +65,8 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 ./scripts/install-strata.sh
 ```
 
-- 装在 `~/strata/`，不需要 sudo，会校验安装脚本的 SHA-256 和发布签名。
+- 装在 `~/strata/`，不需要 sudo。本脚本校验 Strata 安装脚本的 SHA-256；发布签名由 Strata 官方安装脚本自己校验，不通过会拒绝安装。
+- 离线安装默认用 127.0.0.1:8099 当临时发布源，端口被占时加 `FEED_PORT=<端口>`。
 - 访问 GitHub 很慢或者不通：在能上网的电脑上下载发布文件，再用 `FEED_DIR=<目录> ./scripts/install-strata.sh` 离线安装，文件清单见 README「离线安装 Strata」。
 - **成功标准**：`~/strata/bin/strata --help` 能打印帮助。
 
@@ -74,7 +76,7 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 
 ```bash
 export STRATA_DATA_DIR=~/strata/data
-~/strata/bin/strata launch --model-path ~/qwen4/models/UD-IQ4_XS --family qwen4-35b-a3b --model ud-iq4_xs --context 256k --mtp on --plan
+"${STRATA_BIN_DIR:-$HOME/strata/bin}/strata" launch --model-path ~/qwen4/models/UD-IQ4_XS --family qwen4-35b-a3b --model ud-iq4_xs --context 256k --mtp on --plan
 ```
 
 确认输出里识别出 Qwen4-35B-A3B UD-IQ4_XS、并且不需要再下载模型，再正式启动：
@@ -89,12 +91,17 @@ export STRATA_DATA_DIR=~/strata/data
   - `KV`：默认 int8，开 1m 时**必须**设成 q4_0；
   - `PORT`：默认 18900；
   - `ACCESS`：local 或 lan，要先问用户；
-  - `QWEN4_HOME`：模型所在目录。
+  - `QWEN4_HOME`：模型所在目录；
+  - `PARALLEL`：同时处理的请求数，默认 1（本仓库只测过 1）。
+- 脚本打印地址后**立刻返回**，模型还在后台加载，接着做第 4 步的等待。
 - 停止：`./scripts/launch-strata.sh stop`。
 
 ## 第 4 步：验证（必须做，不要只看进程起来了）
 
+先等模型加载完：每 10 秒查一次 `/health`，看到 `"loaded": true` 为止。之后的启动约 20～30 秒；**第一次启动要几分钟**，最多等 20 分钟。连接被拒绝（connection refused）在加载期间是正常的，不要当成失败。超时还没就绪，再去看 Strata 的输出和 `~/.local/state/strata/launch/` 下的日志。
+
 ```bash
+until curl -s http://127.0.0.1:18900/health | grep -q '"loaded": true'; do sleep 10; done
 curl -s http://127.0.0.1:18900/health          # 要看到 "loaded": true
 curl -s http://127.0.0.1:18900/metrics         # engine.drafting 应为 "mtp"
 python3 bench/measure.py http://127.0.0.1:18900/v1
@@ -104,10 +111,10 @@ python3 bench/measure.py http://127.0.0.1:18900/v1
 
 | 项目 | 正常值 |
 |---|---|
-| 短问题写字 | 约 96～109 tok/s |
+| 短问题写字 | 约 97～111 tok/s（单次之间约 ±5% 波动） |
 | 1.9 万 token 长提示 | 读入约 1950 tok/s，之后写字约 80～96 tok/s |
 | 显存 | 约 11.3 GB |
-| 内存常驻 | 约 20 GB |
+| 内存常驻 | 约 24 GB（256K） |
 
 写字只有 70～80 tok/s 的话，先看 `engine.drafting` 是不是 `mtp`：不是就说明 MTP 没开，检查启动命令里有没有 `--mtp on`。CPU 更弱、内存单通道或者频率更低时，速度会明显下降，这是正常的，告诉用户原因即可。
 
@@ -136,9 +143,10 @@ python3 bench/measure.py http://127.0.0.1:18900/v1
 | 现象 | 处理 |
 |---|---|
 | 启动时显存不够（OOM） | 机器上有别的程序在占显存（`nvidia-smi` 看一下），问用户能不能先停掉 |
-| 内存被占满、系统变卡 | 别的服务太多；或者上下文开太大了，512K / 1M 会多占 2.6～5.6 GiB 内存，退回默认的 256K |
+| 内存被占满、系统变卡 | 别的服务太多；或者上下文开太大了：KV 在 256K 时占 2.6 GiB，512K 占 5.2 GiB，1M（q4_0）占 5.6 GiB，退回默认的 256K |
+| agent 的长对话每一步都要等几十秒 | 对话缓存放不下，见 README「踩过的坑」里的 `--conversation-cache-mib` |
 | 下载或生成 MTP 草稿层卡住 | 多半是连不上 Hugging Face，确认 `HF_ENDPOINT` 设对了 |
-| 想不装 Strata | 用 llama.cpp 备选方案 `scripts/serve-llamacpp.sh`，约 45～50 tok/s，见 README |
+| 想不装 Strata | 用 llama.cpp 备选方案：先按 README「备选：llama.cpp」下载并解压 llama.cpp，再运行 `scripts/serve-llamacpp.sh`，约 40～50 tok/s，上下文固定 128K |
 | 想让家里其他设备访问 | 先问用户；用 `ACCESS=lan`，按 Strata 的提示设置 API key；防火墙只放行内网网段。这个流程本仓库没有实测过 |
 
 本仓库测试时用的版本是 Strata 0.2.29（引擎 0.1.77）、NVIDIA 驱动 595、Ubuntu 26.04。上游更新后，参数名和行为都可能变化：遇到和本文不一致的情况，以 `strata launch --help` 的实际输出为准，并告诉用户。
