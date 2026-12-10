@@ -10,6 +10,7 @@
 | `llamacpp-combos-round3-20261210.jsonl` | 组合 N（KV q4_0 + 缓存 5000 + `-b 4096 -ub 2048`） | 同第二轮 |
 | `llamacpp-longctx-20261210.jsonl` | llama.cpp 调参后，3.5 万 / 10 万 token 长文找暗号 | 旧版 `longctx.py` |
 | `measure-outputs-20261210-v2.txt` | 新版 `measure.py`（防缓存）在 Strata + MTP 上连续跑两次，以及 `needle_test.py` | 长提示 `cached_tokens` 两次都是 0 |
+| `strata-longctx-20261210.txt` | Strata + MTP，256K / 512K / 1M 三档：`needle_test.py` 输出和引擎日志里对应的几行 | 每档服务刚启动后第一次运行，`cached_tokens` 都是 0 |
 | `measure-outputs-20261210.txt` | llama.cpp 与 Strata（MTP 关 / 开）用同一个 `measure.py` 的输出，以及看图、工具调用、8 万 token 长文 | 每组都是服务刚启动后第一次运行，没有命中前缀缓存 |
 
 每组只测了 1～2 次，没有统计波动范围；单次之间写字速度大约有 ±5% 的差异（例如 MTP 开时两次测量分别是 101～109 和 105～108）。

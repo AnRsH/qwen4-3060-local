@@ -3,14 +3,14 @@
 在一张 RTX 3060 12GB、一颗 i5-10400F、32 GB DDR4-2666 内存的 Linux 服务器上，本地部署 **Qwen4-35B-A3B**（阿里 2026-12 开源的 MoE 模型）：
 
 - **写字约 105 tok/s**（短问题，Strata 引擎 + MTP 草稿层）；**读了 1.9 万 token 的长提示之后约 80～96 tok/s**
-- **读提示约 1950 tok/s**，128K 上下文
+- **读提示约 1950 tok/s**，默认 256K 上下文；**实测可开到 1M**（KV 改 q4_0，塞进 94.7 万 token 仍能找到暗号，之后写字约 56 tok/s），见[长上下文](#长上下文256k--512k--1m)
 - 能**看图**、能**调用工具**，提供 OpenAI / Anthropic 两种兼容接口，可以直接接到 agent 上用（一次处理一个请求）
 
 这份仓库记录了完整过程：从 llama.cpp 的 36 tok/s 一步步调到 105 tok/s，每一步都有实测数据，原始记录在 [results/raw/](results/raw/)。
 
 > 配置偏普通（CPU 和内存都不强），整机配件约 5000 元（多为二手）。专家放在内存里由 CPU 计算，速度对 CPU 和内存带宽很敏感：同为 3060 12GB + 32 GB 双通道内存 + 6 核以上 CPU 的机器，大致在同一档；内存更快（如 DDR4-3200）的可能更快，单通道或更慢的 CPU 会明显变慢。
 
-**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–96 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 128K context, vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Scripts, raw logs and the full tuning path are in this repo.
+**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–96 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 256K context by default (tested up to 1M with q4_0 KV: needle found in a 947K-token prompt, ~56 tok/s decode afterwards), vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Scripts, raw logs and the full tuning path are in this repo.
 
 ## 成绩
 
@@ -81,7 +81,7 @@
 
 ```bash
 export STRATA_DATA_DIR=~/strata/data
-~/strata/bin/strata launch --model-path ~/qwen4/models/UD-IQ4_XS --family qwen4-35b-a3b --model ud-iq4_xs --context 128k --mtp on --plan
+~/strata/bin/strata launch --model-path ~/qwen4/models/UD-IQ4_XS --family qwen4-35b-a3b --model ud-iq4_xs --context 256k --mtp on --plan
 ```
 
 确认识别出「Qwen4-35B-A3B UD-IQ4_XS」、不需要下载模型后，正式启动：
@@ -122,14 +122,32 @@ python3 bench/needle_test.py http://127.0.0.1:18900/v1 # 工具调用 + 8 万 to
 - Qwen4-35B-A3B 是混合专家（MoE）模型：总共 350 亿参数，每个 token 只激活约 30 亿。
 - 所以可以把**全部专家放在内存**，显卡里只**缓存最常用的专家**，命中率高时速度接近全放显卡。
 - 它还带一张约 200 亿参数的 PLE n-gram 表（engram，第二个分片），每个 token 只查几行，放内存甚至硬盘都可以。
-- 只有 1/4 的层需要保存 KV 缓存（其余是线性注意力），所以 128K 上下文也只多占两三 GB 显存。
+- 只有 1/4 的层需要保存 KV 缓存（其余是线性注意力），KV 本来就小；Strata 还只把最近 16K 的 KV 放显存，其余放内存，所以开大上下文**几乎不占显存，主要吃内存**。
 
 **Strata 的启动参数**（`strata launch` 自动生成，可在 `~/.local/state/strata/launch/qwen4-mtp.json` 查看）主要是：
-`--expert-cache auto --kv int8 --max-context 131072 --vision --mtp <草稿文件> --spec 3 --spec-min-p 0.5`
+`--expert-cache auto --kv int8 --max-context 262144 --kv-resident 16384 --vision --mtp <草稿文件> --spec 3 --spec-min-p 0.5`
 
 **建议明确加 `--mtp on`**：在 Strata 0.2.29 / 引擎 0.1.77 上，我们第一次不加 `--mtp` 启动时，`--plan` 显示 MTP 会开，但最终生成的运行配置里 MTP 是关着的（`"drafting": "off"`），原因没有深究，新版本可能已经不同。加 `--mtp on` 后写字从约 80 提到约 105 tok/s，草稿接受率约 63%。可以用 `curl -s http://127.0.0.1:18900/metrics` 看 `engine.drafting` 是不是 `mtp` 来确认。MTP 是「先猜后验证」，不影响回答内容。
 
 **为什么用 Unsloth UD-IQ4_XS，而不是 Strata 推荐的 ISTA-DASLab 包或专为 12 GB 卡做的 Strata Compact（11.49 GB）？** 老实说：因为我们一开始用的是 llama.cpp，先下了这个通用 GGUF；后来换 Strata 时，它能直接用同一个文件，就没有再下别的版本。**Compact 和 ISTA 的包我们没有测过**，它们是另一条路线（把更多权重塞进显存），在 12 GB 卡上可能更快，也可能质量有差异。如果你测了，欢迎提 issue 补充对比。
+
+## 长上下文：256K / 512K / 1M
+
+千问 4 原生支持 1M 上下文。Strata 只把最近 16K 的 KV 放显存，其余放锁页内存，所以开多大**显存都是约 11.3 GB**，差别在内存和读入时间。每档都用 `needle_test.py` 生成一篇长笔记、正中间藏一句暗号，问模型暗号是什么：
+
+| 上下文 | KV 格式 | KV 占内存 | 实际塞入 | 读完用时 | 读入速度 | 读完后写字 | 剩余可用内存 | 找到暗号 |
+|---|---|---|---|---|---|---|---|---|
+| 256K（默认） | int8 | 2.58 GiB | 23.9 万 token | 2 分 35 秒 | 1545 tok/s | 约 74 tok/s | 约 4.5 GB | 是 |
+| 512K | int8 | 5.16 GiB | 49.3 万 token | 6 分 40 秒 | 1236 tok/s | 约 64 tok/s | 约 3 GB | 是 |
+| 1M | **q4_0** | 5.63 GiB | 94.7 万 token | 17 分 24 秒 | 909 tok/s | 约 56 tok/s | 约 2 GB | 是 |
+
+- 读完后的写字速度只生成了 40～50 个 token，是粗略数字。
+- 1M 用默认的 int8 要约 10 GiB 内存，32 GB 的机器装不下，必须改 q4_0（记忆精度更低；找暗号没问题，对复杂长文理解的影响没测）。
+- 开大上下文**不影响平时短对话的速度**：改成 256K 后重测，短问题仍是 96～109 tok/s。只有真的塞满时才变慢。
+- KV 内存是启动时就锁住的，不管用没用到都占着。512K 和 1M 下可用内存只剩 2～3 GB，机器上还跑别的服务的话要小心。
+- 测试时为了省事是直接改运行配置的 `--max-context`/`--kv` 起的服务；用启动脚本的话是 `CONTEXT=512k ./scripts/launch-strata.sh`、`CONTEXT=1m KV=q4_0 ./scripts/launch-strata.sh`（`--plan` 预演确认能识别，正式启动没用脚本测过）。
+
+原始记录见 [results/raw/strata-longctx-20261210.txt](results/raw/strata-longctx-20261210.txt)。
 
 ## 备选：llama.cpp
 

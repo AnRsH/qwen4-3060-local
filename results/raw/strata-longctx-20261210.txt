@@ -1,0 +1,30 @@
+===== 256k =====
+# 参数：--max-context 262144 --kv int8
+## needle_test.py 输出
+工具调用: tool_calls [{"id": "call_168969e63fe24ede919be0bd", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"杭州\"}"}}]
+长文: {'prompt_tokens': 238900, 'completion_tokens': 43, 'total_tokens': 238943, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 38}} 总耗时 155.3s 找到暗号 青柠三十七
+## 引擎日志
+strata generate: KV streaming: 16384 of 262144 cells per QSA layer in VRAM, the K/V in 2.58 GiB of pinned RAM
+strata serve: prompt 238900 tokens = 0 reused + 238900 read in 154596 ms (1545.3 tok/s), 43 generated in 582 ms (73.9 tok/s), drafts accepted 25 of 35, 6 checkpoints
+strata serve: KV streaming: 84.19% of 287570 block reads hit VRAM, 183.1 MiB read from RAM
+
+===== 512k =====
+# 参数：--max-context 524288 --kv int8
+## needle_test.py 输出
+工具调用: tool_calls [{"id": "call_6d5fef23391c410aaa7823e3", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"杭州\"}"}}]
+长文: {'prompt_tokens': 493321, 'completion_tokens': 54, 'total_tokens': 493375, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 49}} 总耗时 400.2s 找到暗号 青柠三十七
+## 引擎日志
+strata generate: KV streaming: 16384 of 524288 cells per QSA layer in VRAM, the K/V in 5.16 GiB of pinned RAM
+strata serve: prompt 493321 tokens = 0 reused + 493321 read in 399050 ms (1236.2 tok/s), 54 generated in 845 ms (63.9 tok/s), drafts accepted 30 of 45, 6 checkpoints
+strata serve: KV streaming: 84.25% of 369700 block reads hit VRAM, 234.5 MiB read from RAM
+
+===== 1m =====
+# 参数：--max-context 1048576 --kv q4_0
+## needle_test.py 输出
+工具调用: tool_calls [{"id": "call_5f3c050332b844898562c902", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"杭州\"}"}}]
+长文: {'prompt_tokens': 947404, 'completion_tokens': 43, 'total_tokens': 947447, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 38}} 总耗时 1044.0s 找到暗号 青柠三十七
+## 引擎日志
+strata generate: KV streaming: 16384 of 1048576 cells per QSA layer in VRAM, the K/V in 5.63 GiB of pinned RAM
+strata serve: prompt 947404 tokens = 0 reused + 947404 read in 1042683 ms (908.6 tok/s), 43 generated in 766 ms (56.1 tok/s), drafts accepted 25 of 35, 6 checkpoints
+strata serve: KV streaming: 79.25% of 287550 block reads hit VRAM, 240.4 MiB read from RAM
+
