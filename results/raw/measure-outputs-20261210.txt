@@ -1,0 +1,39 @@
+# bench/measure.py（旧版）与 needle_test.py 的原始终端输出，2026-12-10，测试环境见 ../env.md
+# 说明：
+# - 每一组都是「服务刚启动后第一次运行」，长提示在该服务实例里只读过一次，没有命中前缀缓存。
+#   Strata 的 usage 里 cached_tokens 为 0 也印证了这一点。新版 measure.py 已加随机前缀和 cache_prompt:false，
+#   重复运行也不会命中缓存。
+# - 旧版长提示后只生成 64 个 token，新版改为 200。
+# - 字段：首字秒 = 从发出请求到收到第一个字；读取tok/s = 输入token / 首字秒（含少量网络和调度开销，略偏保守）。
+
+## A. llama.cpp b13075，调参后（--cpu-moe --moe-cache-mib 4500 -ctk q4_0 -ctv q4_0 -b 4096 -ub 2048，128K）
+预热 {'输入token': 38, '输出token': 300, '首字秒': 0.91, '写字tok/s': 56.4}
+短问题 {'输入token': 39, '输出token': 239, '首字秒': 0.46, '写字tok/s': 47.8}
+短问题 {'输入token': 45, '输出token': 300, '首字秒': 0.68, '写字tok/s': 40.3}
+长提示 {'输入token': 18953, '输出token': 64, '首字秒': 19.91, '写字tok/s': 38.8, '读取tok/s': 951.9}
+
+## B. Strata 0.2.29（engine 0.1.77），MTP 关（运行配置 "drafting": "off"），128K
+预热 {'输入token': 38, '输出token': 300, '首字秒': 0.32, '写字tok/s': 80.7}
+短问题 {'输入token': 39, '输出token': 243, '首字秒': 0.26, '写字tok/s': 80.8}
+短问题 {'输入token': 45, '输出token': 300, '首字秒': 0.29, '写字tok/s': 77.0}
+长提示 {'输入token': 18953, '输出token': 64, '首字秒': 9.46, '写字tok/s': 73.0, '读取tok/s': 2003.5}
+
+## C. Strata 0.2.29（engine 0.1.77），--mtp on（--spec 3 --spec-min-p 0.5），128K，第一次
+预热 {'输入token': 38, '输出token': 300, '首字秒': 0.34, '写字tok/s': 88.0}
+短问题 {'输入token': 39, '输出token': 227, '首字秒': 0.3, '写字tok/s': 101.1}
+短问题 {'输入token': 45, '输出token': 300, '首字秒': 0.35, '写字tok/s': 108.8}
+长提示 {'输入token': 18953, '输出token': 59, '首字秒': 9.68, '写字tok/s': 79.7, '读取tok/s': 1958.0}
+/metrics totals: drafts_offered 670, drafts_accepted 422（接受率 63%）
+
+## D. 同 C，重新启动后第二次独立测量
+短问题 {'输入token': 39, '输出token': 300, '首字秒': 0.28, '写字tok/s': 105.1}
+短问题 {'输入token': 45, '输出token': 300, '首字秒': 0.34, '写字tok/s': 108.4}
+长提示 {'输入token': 18953, '输出token': 64, '首字秒': 9.7, '写字tok/s': 89.2, '读取tok/s': 1953.9}
+
+## E. needle_test.py（Strata，MTP 关）
+工具调用: tool_calls [{"type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"杭州\"}"}}]
+长文: {'prompt_tokens': 80784, 'completion_tokens': 27, 'prompt_tokens_details': {'cached_tokens': 0}} 总耗时 44.0s 找到暗号 青柠三十七
+
+## F. 看图（800 px 图片 + 一句问题，332 token）
+Strata MTP 关：总耗时 4.3s，写字 72.9 tok/s，显存峰值 11311 MiB
+Strata MTP 开：总耗时 4.1s，写字 93.2 tok/s，显存峰值 11327 MiB

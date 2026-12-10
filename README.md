@@ -2,13 +2,15 @@
 
 在一张 RTX 3060 12GB、一颗 i5-10400F、32 GB DDR4-2666 内存的 Linux 服务器上，本地部署 **Qwen4-35B-A3B**（阿里 2026-12 开源的 MoE 模型）：
 
-- **写字约 105 tok/s**（短问题，Strata 引擎 + MTP 草稿层）
+- **写字约 105 tok/s**（短问题，Strata 引擎 + MTP 草稿层）；**读了 1.9 万 token 的长提示之后约 80～89 tok/s**
 - **读提示约 1950 tok/s**，128K 上下文
-- 能**看图**、能**调用工具**，提供 OpenAI / Anthropic 两种兼容接口，可以直接接到 agent 上用
+- 能**看图**、能**调用工具**，提供 OpenAI / Anthropic 两种兼容接口，可以直接接到 agent 上用（一次处理一个请求）
 
-这份仓库记录了完整过程：从 llama.cpp 的 36 tok/s 一步步调到 105 tok/s，每一步都有实测数据。脚本都可以直接用。
+这份仓库记录了完整过程：从 llama.cpp 的 36 tok/s 一步步调到 105 tok/s，每一步都有实测数据，原始记录在 [results/raw/](results/raw/)。
 
-> 配置偏普通（CPU 和内存都不强），整机配件约 5000 元（多为二手），大多数有 12 GB 显卡的电脑应该都能复现。
+> 配置偏普通（CPU 和内存都不强），整机配件约 5000 元（多为二手）。专家放在内存里由 CPU 计算，速度对 CPU 和内存带宽很敏感：同为 3060 12GB + 32 GB 双通道内存 + 6 核以上 CPU 的机器，大致在同一档；内存更快（如 DDR4-3200）的可能更快，单通道或更慢的 CPU 会明显变慢。
+
+**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–89 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 128K context, vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Scripts, raw logs and the full tuning path are in this repo.
 
 ## 成绩
 
@@ -19,7 +21,9 @@
 | 换成 Strata | 77～81 | 约 2000 |
 | **Strata + MTP** | **101～109** | 约 1950 |
 
-详细数据、测法和能力抽测见 [results/benchmarks.md](results/benchmarks.md)。
+详细数据、测法和能力抽测见 [results/benchmarks.md](results/benchmarks.md)，原始记录见 [results/raw/](results/raw/)，软件版本和硬件见 [results/env.md](results/env.md)。
+
+**测试版本**：Strata 0.2.29（Qwen4 引擎 0.1.77）、llama.cpp b13075、驱动 595.99，2026-12-08～10 实测。上游更新后行为和速度可能变化。
 
 ## 测试环境
 
@@ -43,13 +47,23 @@
 
 ## 快速开始（推荐：Strata + MTP）
 
+### 0. 检查这台机器
+
+```bash
+./scripts/doctor.sh
+```
+
+逐项检查显卡、驱动、显存、内存、磁盘空间、依赖工具和端口，告诉你缺什么。
+
 ### 1. 下载模型
 
 ```bash
 ./scripts/download-model.sh
 ```
 
-默认下载到 `~/qwen4/models/UD-IQ4_XS`，走 hf-mirror.com 镜像，三个文件并行下载、断点续传，下完逐个校验 SHA-256。能直连 Hugging Face 的话，加 `HF_ENDPOINT=https://huggingface.co`。
+默认下载到 `~/qwen4/models/UD-IQ4_XS`，走 hf-mirror.com 镜像，三个文件并行下载、断点续传（已下完的文件会跳过），下完用仓库里写死的官方 SHA-256（[checksums.sha256](checksums.sha256)）校验，不依赖镜像提供的校验值。能直连 Hugging Face 的话，加 `HF_ENDPOINT=https://huggingface.co`。
+
+以后想单独复查文件有没有损坏：`./scripts/verify-model.sh`。
 
 ### 2. 安装 Strata
 
@@ -62,6 +76,15 @@
 服务器访问 GitHub 很慢的话，见下面的[离线安装](#离线安装-strata)。
 
 ### 3. 启动
+
+可以先预览一下 Strata 会怎么启动（不改任何东西）：
+
+```bash
+export STRATA_DATA_DIR=~/strata/data
+~/strata/bin/strata launch --model-path ~/qwen4/models/UD-IQ4_XS --family qwen4-35b-a3b --model ud-iq4_xs --context 128k --mtp on --plan
+```
+
+确认识别出「Qwen4-35B-A3B UD-IQ4_XS」、不需要下载模型后，正式启动：
 
 ```bash
 ./scripts/launch-strata.sh
@@ -76,6 +99,15 @@
 - Anthropic 兼容接口（Claude Code 等）：`http://127.0.0.1:18900`
 
 停止：`./scripts/launch-strata.sh stop`
+
+接 Claude Code、Codex、OpenCode 等工具，可以用 Strata 自带的命令打印配置，并实际发一次提问和一次工具调用来验证：
+
+```bash
+~/strata/bin/strata connect               # 列出支持的工具
+~/strata/bin/strata connect claude-code --check
+```
+
+**一次只处理一个请求**：12 GB 显卡上按单并发运行（Strata `--parallel 1`，llama.cpp `-np 1`），多个客户端同时请求会排队。
 
 ### 4. 测速
 
@@ -95,7 +127,9 @@ python3 bench/needle_test.py http://127.0.0.1:18900/v1 # 工具调用 + 8 万 to
 **Strata 的启动参数**（`strata launch` 自动生成，可在 `~/.local/state/strata/launch/qwen4-mtp.json` 查看）主要是：
 `--expert-cache auto --kv int8 --max-context 131072 --vision --mtp <草稿文件> --spec 3 --spec-min-p 0.5`
 
-**建议明确加 `--mtp on`**：我们第一次用默认参数启动时，生成的运行配置里 MTP 是关着的（`"drafting": "off"`）。加 `--mtp on` 后写字从约 80 提到约 105 tok/s，草稿接受率约 63%。可以用 `curl -s http://127.0.0.1:18900/metrics` 看 `engine.drafting` 是不是 `mtp` 来确认。MTP 是「先猜后验证」，不影响回答内容。
+**建议明确加 `--mtp on`**：在 Strata 0.2.29 / 引擎 0.1.77 上，我们第一次不加 `--mtp` 启动时，`--plan` 显示 MTP 会开，但最终生成的运行配置里 MTP 是关着的（`"drafting": "off"`），原因没有深究，新版本可能已经不同。加 `--mtp on` 后写字从约 80 提到约 105 tok/s，草稿接受率约 63%。可以用 `curl -s http://127.0.0.1:18900/metrics` 看 `engine.drafting` 是不是 `mtp` 来确认。MTP 是「先猜后验证」，不影响回答内容。
+
+**为什么用 Unsloth UD-IQ4_XS，而不是 Strata 推荐的 ISTA-DASLab 包或专为 12 GB 卡做的 Strata Compact（11.49 GB）？** 老实说：因为我们一开始用的是 llama.cpp，先下了这个通用 GGUF；后来换 Strata 时，它能直接用同一个文件，就没有再下别的版本。**Compact 和 ISTA 的包我们没有测过**，它们是另一条路线（把更多权重塞进显存），在 12 GB 卡上可能更快，也可能质量有差异。如果你测了，欢迎提 issue 补充对比。
 
 ## 备选：llama.cpp
 
@@ -136,6 +170,13 @@ FEED_DIR=/path/to/feed ./scripts/install-strata.sh
 ```
 
 脚本会在本机起一个只监听 127.0.0.1 的小 HTTP 服务当发布源。安装过程照样校验 SHA-256 和发布签名。
+
+## 局限
+
+- **速度测得不多**：每组参数只测了 1～2 次，没有统计波动范围；单次之间写字速度大约有 ±5% 的差异。原始记录都在 [results/raw/](results/raw/)。
+- **质量没有系统评测**：没有跑 MMLU、GSM8K、困惑度之类的基准。目前只有「10 万 token 长文找暗号」和几道自己出的题（见 [results/benchmarks.md](results/benchmarks.md) 第五节）。IQ4_XS 量化、KV 压缩到 4 位（llama.cpp 方案）对回答质量有多大影响，没有量化过。
+- **只在一台机器上测过**：换成别的 CPU、内存或 PCIe 版本，速度会不同。
+- **一次只处理一个请求**：不适合多人同时使用的场景。
 
 ## 踩过的坑
 
