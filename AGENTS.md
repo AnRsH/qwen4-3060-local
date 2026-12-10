@@ -41,7 +41,8 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 | 显存 16～24 GB | 能跑，但本仓库没测过，速度数字不适用。照常继续，Strata 会自己按显存分配 |
 | 显存 8 GB | 本仓库没测过。参考 [wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks)，那边用的是同一个 Strata 引擎 |
 | 内存 < 28 GiB | 不建议。Strata 运行时要常驻约 24 GB 内存，会频繁用交换空间、很慢 |
-| AMD / Intel 显卡、Windows、macOS | 本仓库没测过，如实告诉用户。Strata 本身支持其他后端，但这里的脚本和数字不适用 |
+| Windows | 本仓库没测过，`scripts/` 下的 bash 脚本不能直接用。如实告诉用户，按 README「Windows 用户」一节的指引走：Strata 有 Windows 版，模型文件和 `bench/` 下的测速脚本通用，但速度数字不能照搬 |
+| AMD / Intel 显卡、macOS | 本仓库没测过，如实告诉用户。Strata 本身支持其他后端，但这里的脚本和数字不适用 |
 | NVIDIA 驱动 575～579 | 要用 CUDA 12 版的 Strata 引擎：离线安装时把 FEED_DIR 里的 cuda13 包换成同版本的 cuda12 包（见 README「离线安装」）；在线安装没在这种驱动上测过，装完用 `strata --version` 和第 4 步确认 |
 | NVIDIA 驱动低于 575 | Strata 不支持，告诉用户要先升级驱动（需要 sudo，先问） |
 | 端口 18900 被占 | 问用户换哪个端口，后面所有步骤都加上 `PORT=<端口>`，第 4、5 步命令和地址里的 18900 也要换成它 |

@@ -199,11 +199,23 @@ FEED_DIR=/path/to/feed ./scripts/install-strata.sh
 
 **驱动版本**：CUDA 13 版引擎要求驱动 580 以上；CUDA 12 版要求 575.51 以上（Strata 自带的说明）。更老的驱动要先升级。
 
+## Windows 用户
+
+**本仓库只在 Linux 上测过**，下面这些在 Windows 上没有实测，速度也不能照搬（Windows 的显存管理和内存锁页和 Linux 不同）。能直接参考的有：
+
+- **Strata 有 Windows 版**：它的签名发布源里有 Windows x86_64 的 CUDA 12 / CUDA 13 引擎包，安装方法见 [Strata 发布页](https://github.com/Niko1221/Strata/releases) 和它自己的说明。
+- **有人在 Windows 上跑通过**：[wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks) 是 8 GB 显卡 + Windows，用的是同一个 Strata 引擎，可以参考它的参数。
+- **模型文件通用**：用浏览器或下载工具从 [Hugging Face](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)（国内可换 hf-mirror.com）下载 [checksums.sha256](checksums.sha256) 里列的三个文件，在 PowerShell 里用 `Get-FileHash -Algorithm SHA256 <文件名>` 和清单逐个对一遍。
+- **测速脚本通用**：`bench/measure.py`、`bench/needle_test.py` 只用 Python 标准库，在 Windows 上可以直接拿来测自己的服务，和本仓库的数字对照。
+- `scripts/` 下的 bash 脚本是给 Linux 写的，Windows 上不能直接用（WSL 里也没测过）。
+
+如果你在 Windows 上测出了数据，欢迎提 issue 或 PR 补充，测法和要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ## 局限
 
 - **速度测得不多**：每组参数只测了 1～2 次，没有统计波动范围；单次之间写字速度大约有 ±5% 的差异。原始记录都在 [results/raw/](results/raw/)。
 - **质量没有系统评测**：没有跑 MMLU、GSM8K、困惑度之类的基准。目前只有「10 万 token 长文找暗号」和几道自己出的题（见 [results/benchmarks.md](results/benchmarks.md) 第五节）。IQ4_XS 量化、KV 压缩到 4 位（llama.cpp 方案）对回答质量有多大影响，没有量化过。
-- **只在一台机器上测过**：换成别的 CPU、内存或 PCIe 版本，速度会不同。
+- **只在一台机器上测过**：换成别的 CPU、内存或 PCIe 版本，速度会不同。只测过 Linux，Windows 见上面的[指引](#windows-用户)。
 - **一次只处理一个请求**：不适合多人同时使用的场景。
 
 ## 踩过的坑
