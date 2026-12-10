@@ -10,6 +10,7 @@
 | `llamacpp-combos-round3-20261210.jsonl` | 组合 N（KV q4_0 + 缓存 5000 + `-b 4096 -ub 2048`） | 同第二轮 |
 | `llamacpp-longctx-untuned-20261208.jsonl` | llama.cpp **调参前**（`--n-cpu-moe 28`，KV q8_0），3.5 万 / 6.4 万 / 10 万 token 长文找暗号 | 旧版 `longctx.py`。原文件名误写成 20261210、说明误写成「调参后」，已更正 |
 | `llamacpp-longctx-tuned-20261210.txt` | llama.cpp **调参后**，3.5 万 / 10 万 token 长文找暗号 | 同一个 `longctx.py`。当时没存文件，从运行它的终端会话记录里原样找回，见文件头说明 |
+| `strata-lan-access-20261211.txt` | Strata `--access lan`：监听地址、自动 API key、不带 key / 带 key 的返回码（OpenAI 与 Anthropic 接口） | 测试端口 18911、临时预设，已脱敏（IP、key、用户目录） |
 | `strata-256k-measure-20261210.txt` | 正式配置（256K、MTP、对话缓存 3072 MiB）的冷启动用时、进程内存、`measure.py` 输出 | 服务刚启动后第一次运行，`cached_tokens` 为 0 |
 | `measure-outputs-20261210-v2.txt` | 新版 `measure.py`（防缓存）在 Strata + MTP 上连续跑两次，以及 `needle_test.py` | 长提示 `cached_tokens` 两次都是 0 |
 | `strata-longctx-20261210.txt` | Strata + MTP，256K / 512K / 1M 三档：`needle_test.py` 输出和引擎日志里对应的几行 | 每档服务刚启动后第一次运行，`cached_tokens` 都是 0 |

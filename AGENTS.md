@@ -149,6 +149,6 @@ python3 bench/measure.py http://127.0.0.1:18900/v1
 | agent 的长对话每一步都要等几十秒 | 对话缓存放不下，见 README「踩过的坑」里的 `--conversation-cache-mib` |
 | 下载或生成 MTP 草稿层卡住 | 多半是连不上 Hugging Face，确认 `HF_ENDPOINT` 设对了 |
 | 想不装 Strata | 用 llama.cpp 备选方案：先按 README「备选：llama.cpp」下载并解压 llama.cpp，再运行 `scripts/serve-llamacpp.sh`，约 40～50 tok/s，上下文固定 128K |
-| 想让家里其他设备访问 | 先问用户；用 `ACCESS=lan`，按 Strata 的提示设置 API key；防火墙只放行内网网段。这个流程本仓库没有实测过 |
+| 想让家里其他设备访问 | 先问用户。用 `ACCESS=lan ./scripts/launch-strata.sh`，Strata 会自动生成 API key，用 `strata launch --show-key --preset qwen4-mtp` 查看后告诉用户；改防火墙要 sudo，先问，只放行内网网段。详见 README「局域网访问」 |
 
 本仓库测试时用的版本是 Strata 0.2.29（引擎 0.1.77）、NVIDIA 驱动 595、Ubuntu 26.04。上游更新后，参数名和行为都可能变化：遇到和本文不一致的情况，以 `strata launch --help` 的实际输出为准，并告诉用户。

@@ -155,6 +155,68 @@ python3 bench/needle_test.py http://127.0.0.1:18900/v1 # 工具调用 + 8 万 to
 
 原始记录见 [results/raw/strata-longctx-20261210.txt](results/raw/strata-longctx-20261210.txt)。
 
+## 局域网访问（让家里其他电脑、手机也能用）
+
+默认只监听 127.0.0.1，只有服务器自己能用。想让家里其他设备调用，有两种做法。
+
+### 做法一（推荐）：Strata 自带的局域网模式，带 API key
+
+```bash
+ACCESS=lan ./scripts/launch-strata.sh
+~/strata/bin/strata launch --show-key --preset qwen4-mtp     # 查看自动生成的 API key
+```
+
+- 服务改为监听 `0.0.0.0:18900`，Strata 会**自动生成一个 API key**（`sk-strata-` 开头），和预设一起保存，以后用同一个预设启动还是这个 key。
+- 不带 key 的请求一律被拒（HTTP 401）。
+- 2026-12-11 实测：不带 key 返回 401；带 key 时 OpenAI 接口和 Anthropic 接口都正常回答，原始记录见 [results/raw/strata-lan-access-20261211.txt](results/raw/strata-lan-access-20261211.txt)。
+
+### 防火墙：只放行家里的网段
+
+服务器开了防火墙的话，要放行这个端口，**只放行内网网段，不要对所有地址开放**（需要 sudo）：
+
+```bash
+ip -4 addr                    # 看服务器的局域网 IP，例如 inet <服务器IP>/24，网段就是把最后一段换成 0 的 <网段>/24
+sudo ufw allow from <网段>/24 to any port 18900 proto tcp
+```
+
+回退：`sudo ufw delete allow from <网段>/24 to any port 18900 proto tcp`
+
+**不要在路由器上做端口转发把它暴露到公网。** 要在外面用，Strata 还有 `--access tailscale` 等方式，本仓库没测过。
+
+### 客户端怎么填
+
+| 用途 | 地址 | 认证 |
+|---|---|---|
+| OpenAI 兼容（大多数聊天软件、agent 工具） | `http://<服务器IP>:18900/v1` | `Authorization: Bearer <key>`（软件里填 API key 即可） |
+| Anthropic 兼容（Claude Code 等） | `http://<服务器IP>:18900`（末尾不加 `/v1`） | `x-api-key: <key>` |
+| 模型名 | `qwen4-35b-a3b-ud-iq4_xs`（`/v1/models` 返回的 id） | |
+
+一条命令自测（在局域网里另一台电脑上运行）：
+
+```bash
+curl http://<服务器IP>:18900/v1/chat/completions \
+  -H "Content-Type: application/json" -H "Authorization: Bearer <key>" \
+  -d '{"messages":[{"role":"user","content":"你好"}],"max_tokens":50}'
+```
+
+接 Claude Code、Codex、OpenCode 等工具，可以用 `~/strata/bin/strata connect <工具名>` 打印现成的配置。
+
+**一次只处理一个请求**：家里几台设备同时问，会排队依次回答。
+
+### 做法二（作者家里的做法）：不设 key，只靠防火墙
+
+作者的服务器只在家里用，而且要和别的显卡程序轮流用，所以没有用 `launch`，而是直接让 Strata 按保存好的运行配置启动：
+
+```bash
+export STRATA_DATA_DIR=~/strata/data
+cp ~/.local/state/strata/launch/qwen4-mtp.json ~/qwen4/strata-qwen4.json   # 先用 launch-strata.sh 启动过一次才有这个文件；拷出来，免得以后 launch 时被改写
+~/strata/bin/strata serve --profile ~/qwen4/strata-qwen4.json --host 0.0.0.0 --port 18900 --parallel 1
+```
+
+- `strata serve` **没有设置 API key 的参数**，这样启动后，局域网里任何设备都能直接调用。只适合家里这种可信的网络，而且**一定要**配上上面的防火墙规则。
+- 好处是可以直接改这份运行配置里的引擎参数（比如上下文、对话缓存），作者的正式配置就是这样改出来的。
+- 作者另有一个启停脚本，负责和其他显卡程序抢锁、空闲 30 分钟自动退出，和自己家的其他服务绑得太紧，没有放进仓库。
+
 ## 备选：llama.cpp
 
 不想装 Strata，可以用 llama.cpp（b12969 或更新），调参后约 40～50 tok/s。
@@ -257,7 +319,7 @@ Basalt 在 5090 上也有 500 tok/s 以上的个人帖子，但我们没能核�
 - **Strata 吃内存**：256K 上下文时常驻约 24 GB，和其他服务一起跑时要留意内存余量。
 - **长对话每步都从头重读**：Strata 的对话缓存预算默认按剩余内存自动定，32 GB 机器上可能只有 1 GB 左右，8 万 token 以上的对话存不下，agent 每走一步都要重读几十秒。可以在运行配置的引擎参数里加 `--conversation-cache-mib 3072 --conversation-cache-min-free-mib 1024`（作者实测 9.9 万 token 的对话每步只需约 1.5 秒；代价是长对话时可用内存降到约 2 GB）。
 - **Strata 的进程结构**：服务层下面有文字引擎和看图引擎两个子进程，各自在独立的进程组里，但同属一个会话。要用脚本管理它（比如空闲自动退出），停止时给服务层发 SIGTERM，它会把两个引擎一起关掉；清理残留进程要按会话（session id）找，不能只按进程组。
-- **局域网访问**：`ACCESS=lan` 时 Strata 默认要求设置 API key，这是好事。只在可信的局域网里用、并且防火墙只放行内网网段，才考虑 `--no-api-key`。
+- **局域网访问**：用 `ACCESS=lan` 时 Strata 会自动生成 API key，这是好事，别随手关掉。不设 key 只适合可信的家庭网络，并且防火墙只放行内网网段，见[局域网访问](#局域网访问让家里其他电脑手机也能用)。
 
 ## 致谢
 

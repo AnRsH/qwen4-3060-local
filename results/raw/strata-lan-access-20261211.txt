@@ -1,0 +1,59 @@
+# Strata --access lan（自动 API key）实测，2026-12-11，测试端口 18911，用临时预设 lan-test，测完已删除。
+# 脱敏：用户目录换成 ~，服务器局域网 IP 换成 <服务器IP>，API key 隐去。请求都发往服务器自己的局域网地址（不经过 127.0.0.1）。
+== 2026-12-11 00:01:42 停工作台千问
+千问没在运行。
+== GPU 锁: 1087120
+    Checking the engine for Qwen Qwen4-35B-A3B…
+    Engine for Qwen Qwen4-35B-A3B 0.1.77 (cuda) is installed.
+    Preparing Qwen Qwen4-35B-A3B UD-IQ4_XS from your model files…
+    Getting your model ready
+    Checking your computer
+    Getting the helper packages ready
+    Checking the engine for this PC
+    Getting the model files
+    The model files are on this computer; checking them
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded)
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 0.0 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 2.7 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 5.5 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 8.2 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 10.8 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 13.5 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 16.2 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 19.0 of 20.5 GB
+    Checking that the model files are complete (a few minutes for a big model; nothing is downloaded): 20.5 of 20.5 GB
+    The model files are on this computer; checking them
+    Saving the model's settings
+    Qwen Qwen4-35B-A3B UD-IQ4_XS is ready.
+    Writing this launch's settings…
+[!] A new API key was made, because the server is shared beyond this computer. It is saved with the preset; show it with: strata launch --show-key
+    Settings are saved.
+    Starting the engine and loading the model. The first start can take a few minutes.
+    Loading the model… 15 s
+    The model is loaded and answering.
+    Ready: http://127.0.0.1:18911, http://<服务器IP>:18911
+    Strata is serving.
+
+Strata is serving.
+  This computer  http://127.0.0.1:18911/v1
+  Network        http://<服务器IP>:18911/v1
+  Anthropic apps http://127.0.0.1:18911   (Claude Code: ANTHROPIC_BASE_URL, no /v1 at the end)
+  API key        sk-strata-••••••••   (show it: strata launch --show-key --preset "lan-test")
+  Engine log     ~/.local/state/strata/launch/lan-test.engine.log   (follow it: strata logs --follow)
+  Watch it:    STRATA_API_KEY=$(strata launch --show-key) strata monitor --url http://127.0.0.1:18911 --credential-env STRATA_API_KEY
+  Connect an app:  strata connect opencode      Stop:  strata launch --stop --preset "lan-test"
+== launch 退出码 0
+== health（经局域网地址）: {"status": "ok", "max_context": 262144, "model": "qwen4-35b-a3b-ud-iq4_xs", "family": "qwen4", "images": true, "api_key": true, "image_generation": false, "loaded": true, "service": "strata"}
+== 监听: 0.0.0.0:18911
+== 取到 key: 是（长度 42）
+== 不带 key /v1/chat/completions: HTTP 401
+== 带 Bearer key /v1/chat/completions: HTTP 200  好
+== 带 x-api-key /v1/messages（Anthropic 接口）: HTTP 200  {"id": "msg_32f79a5c6dce4d8f94c8f09e", "type": "message", "role": "assistant", "model": "qwen4-35b-a3b-ud-iq4_xs", "content": [{"type": "thinking", "thinking": 
+== /v1/models 的模型名: {"object": "list", "data": [{"id": "qwen4-35b-a3b-ud-iq4_xs", "object": "model", "created": 1796918596, "owned_by": "strata", "status": {"value": "loaded"}, "max_model_len": 262144, "context_length": 
+== 00:03:17 停止并删除临时预设
+Stopped lan-test.
+Deleted the preset 'lan-test'. Models and tuning results were not touched.
+== 00:03:25 恢复工作台千问
+千问已就绪：http://<服务器IP>:18900（空闲 30 分钟自动退出，0 表示不自动退出）
+{"status": "ok", "max_context": 262144, "model": "qwen4-35b-a3b-ud-iq4_xs", "family": "qwen4", "images": true, "api_key": false, "image_generation": false, "loaded": true, "service": "strata"}
+== DONE 00:04:01

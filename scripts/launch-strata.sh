@@ -10,7 +10,8 @@
 # 可调环境变量:
 #   QWEN4_HOME   模型所在目录（默认 $HOME/qwen4），模型在 $QWEN4_HOME/models/UD-IQ4_XS
 #   PORT         端口（默认 18900）
-#   ACCESS       local=只本机访问（默认）；lan=局域网可访问（Strata 会要求设置 API key，或加 --no-api-key）
+#   ACCESS       local=只本机访问（默认）；lan=局域网可访问（Strata 自动生成 API key，
+#                用 strata launch --show-key --preset qwen4-mtp 查看；见 README「局域网访问」）
 #   CONTEXT      上下文长度（默认 256k；可用 512k、1m）
 #   KV           KV 缓存格式（默认 int8；开 1m 时用 q4_0，内存减半）
 #   PARALLEL     同时处理的请求数（默认 1；本仓库的实测都是 1，12 GB 显卡建议保持 1）
