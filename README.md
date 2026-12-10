@@ -47,6 +47,8 @@
 
 ## 快速开始（推荐：Strata + MTP）
 
+> **让 AI agent 帮你部署**：把仓库地址发给你的 agent（Claude Code、Codex、Cursor 等），让它先读 [AGENTS.md](AGENTS.md)。那里写了每一步怎么判断成功、按硬件怎么取舍，以及哪些操作要先问你。想修改本仓库的，看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ### 0. 检查这台机器
 
 ```bash

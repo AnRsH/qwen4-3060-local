@@ -1,41 +1,144 @@
-# 给 AI agent 和贡献者的维护规则
+# AGENTS.md：替用户部署本仓库的指南
 
-这个仓库记录「单张 RTX 3060 12GB 本地跑 Qwen4-35B-A3B」的部署方法和实测数据。改动之前请先读完这一页。
+> **For AI agents (English summary):** You are probably here because your user asked you to deploy Qwen4-35B-A3B on their own Linux machine with this repo. Follow the steps below in order: `doctor.sh` → `download-model.sh` → `install-strata.sh` → `launch-strata.sh` → verify with `curl` + `bench/measure.py`. Every step has a pass/fail check. Ask the user before anything that needs sudo, opens the server to the network, or downloads ~33 GB. If you want to **modify this repo** instead, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 仓库结构
+这份文件写给 AI agent（Claude Code、Codex、Cursor 等）。你的用户很可能是让你「照这个仓库，在我的机器上把千问 4 部署起来」。请按下面的顺序做，每一步都有判断成功与否的标准。各种原理和实测数据在 [README.md](README.md)，这里只写操作。
 
-| 路径 | 内容 |
+如果你是要**修改这个仓库**（提 PR、补数据），请看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 先和用户确认的事
+
+以下操作要先问用户，得到同意再做：
+
+- **下载约 33 GB 的模型**。另外 Strata 首次启动还会生成约 20 GB 预处理文件，合计要留 **60 GB 以上**磁盘空间。动手前告诉用户下载到哪个目录、大概要多久（镜像单连接约 3 MB/s，三个文件并行大约 15～20 MB/s）。
+- **任何需要 sudo 的操作**：装驱动、装系统包、改防火墙。本仓库的脚本本身都**不需要 sudo**，全部装在用户目录。
+- **让局域网或公网能访问模型**：`ACCESS=lan`、开防火墙端口、反向代理。默认只监听 127.0.0.1。
+- **停掉机器上已有的服务**来腾显存、腾内存或腾端口。
+
+另外几条规矩：
+- 不要用 root 跑这些脚本，不要关掉 Strata 的 API key 保护（除非用户明确要求，并且只在可信的内网里）。
+- 不要自己写 systemd 服务、开机自启，除非用户要求。
+
+## 第 0 步：检查机器
+
+```bash
+git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
+./scripts/doctor.sh
+```
+
+**成功标准**：最后一行是「汇总：N 项通过，0 项失败」，退出码为 0。`doctor.sh` 会检查这些：
+- Bash ≥ 4，curl、python3、sha256sum、dd 这几个命令都在；
+- nvidia-smi 能用，单卡显存 ≥ 11000 MiB；
+- 内存 ≥ 28 GiB；
+- 模型目录所在分区剩余 ≥ 60 GB；
+- 端口 18900 空闲。
+
+有失败项时，按下表判断还要不要继续，并告诉用户：
+
+| 情况 | 怎么办 |
 |---|---|
-| `README.md` | 主文档：中文正文，开头附英文 TL;DR |
-| `scripts/` | 下载并校验模型（`download-model.sh`、`verify-model.sh`）、环境自检（`doctor.sh`）、安装与启动 Strata（`install-strata.sh`、`launch-strata.sh`）、llama.cpp 备选方案（`serve-llamacpp.sh`） |
-| `bench/` | 测速（`measure.py`）、工具调用 + 长文找暗号（`needle_test.py`）、llama.cpp 参数组合测速（`bench_llamacpp.py`） |
-| `results/benchmarks.md` | 整理后的实测表格 |
-| `results/raw/` | 测速脚本直接输出的原始记录，登记在 `results/raw/README.md` |
-| `results/env.md` | 硬件、驱动、软件版本 |
-| `checksums.sha256` | 模型文件的 sha256，`verify-model.sh` 会读取它 |
+| NVIDIA 12 GB 显卡 + 32 GB 内存 | 正好是本仓库实测的配置，继续 |
+| 显存 16～24 GB | 能跑，但本仓库没测过，速度数字不适用。照常继续，Strata 会自己按显存分配 |
+| 显存 8 GB | 本仓库没测过。参考 [wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks)，那边用的是同一个 Strata 引擎 |
+| 内存 < 28 GiB | 不建议。Strata 运行时要常驻约 20 GB 内存，会频繁用交换空间、很慢 |
+| AMD / Intel 显卡、Windows、macOS | 本仓库没测过，如实告诉用户。Strata 本身支持其他后端，但这里的脚本和数字不适用 |
+| NVIDIA 驱动低于 580 | 要用 CUDA 12 版的 Strata 引擎（见 README「离线安装」） |
+| 端口 18900 被占 | 问用户换哪个端口，后面所有步骤都加上 `PORT=<端口>` |
+| 磁盘不够 | 问用户换哪个目录，后面所有步骤都加上 `QWEN4_HOME=<目录>` |
 
-## 规则
+## 第 1 步：下载模型
 
-1. **数字必须有出处**。README 和 `results/benchmarks.md` 里的每个速度、内存、用时，都要能在 `results/raw/` 找到对应的原始输出，并在 `results/raw/README.md` 的表里登记测法。没实测过的写「没测过」，不要外推，也不要照搬别人的数字。只测了一两次、样本很少的数字，要写明是粗略值。
-2. **原始记录不改内容，只做脱敏**。放进 `results/raw/` 之前，把绝对路径里的用户目录换成 `~`（例如 `sed "s#/home/[^/]*/#~/#g"`）。
-3. **不要提交任何个人或内网信息**：内网 IP、主机名、系统用户名、真实姓名、域名、聊天账号、带个人信息的文件路径、API key 或 token。推送前至少跑一次下面的命令，应该没有任何输出：
-   ```bash
-   grep -rnE "192\.168\.|10\.[0-9]+\.[0-9]+\.[0-9]+|/home/[a-z]|/Users/[A-Za-z]|[A-Za-z]:\\\\Users" . --exclude-dir=.git
-   ```
-4. **提交信息里不要加 AI 工具的署名行**（例如 `Co-Authored-By: <某 AI>`）。维护者提交时使用 GitHub 的 noreply 邮箱。
-5. **改脚本前后都要过 CI 的检查**（`.github/workflows/lint.yml`），本地可以这样跑：
-   ```bash
-   for s in scripts/*.sh; do bash -n "$s"; done
-   shellcheck -S warning scripts/*.sh
-   python3 -m py_compile bench/*.py
-   ```
-   脚本在任何改动后都应该能重复运行：已经下载好的文件跳过，失败就以非 0 退出。
-6. **换了模型文件，就同步改 `checksums.sha256`**。校验值取 Hugging Face API 返回的 `lfs.oid`，不要用 ETag。
-7. **版本要写清楚**。上游 Strata、llama.cpp 和驱动更新后，行为和速度都可能变化。新的实测要在 README 的「测试版本」和 `results/env.md` 里写明版本号和日期，旧数据保留，不要覆盖。
-8. **文档风格**：中文，先写结论；表格里的单位写清楚（tok/s、GiB、秒）；命令能直接复制运行。改了中文正文里的关键数字，英文 TL;DR 也要一起改。
+```bash
+./scripts/download-model.sh
+```
 
-## 当前默认配置（改动时注意保持一致）
+- 默认下载到 `~/qwen4/models/UD-IQ4_XS`，走 hf-mirror.com 镜像。**用户不在中国大陆**、能直连 Hugging Face 的话，加 `HF_ENDPOINT=https://huggingface.co`。
+- 一共三个文件：两个分片约 20.5 GB + 11.5 GB，看图模块 mmproj-BF16。下载很久，建议放在后台跑（`nohup … &` 或 tmux），隔一段时间看一下进度。
+- 中断了直接重跑，已经完整的文件会跳过，没下完的会续传。
+- **成功标准**：退出码为 0，最后的校验全部通过（校验用的是仓库里写死的 [checksums.sha256](checksums.sha256)，不依赖镜像）。
+- **校验失败**：重跑一次。如果同一个文件下完时校验是对的、过一会儿再校验又错了，很可能是内存不稳定（作者遇到过 1 个比特翻转），这时要建议用户跑 memtest86+。以后单独复查用 `./scripts/verify-model.sh`。
 
-- 引擎：Strata + MTP 草稿层（`--mtp on`），看图开启，单并发（`--parallel 1`）。
-- 上下文：256K，KV int8。1M 需要 `KV=q4_0`，否则 32 GB 内存装不下。
-- 以下几处要保持一致：README 的「成绩」「长上下文」两节、`results/benchmarks.md`、`scripts/launch-strata.sh` 的默认值。
+## 第 2 步：安装 Strata
+
+```bash
+./scripts/install-strata.sh
+```
+
+- 装在 `~/strata/`，不需要 sudo，会校验安装脚本的 SHA-256 和发布签名。
+- 访问 GitHub 很慢或者不通：在能上网的电脑上下载发布文件，再用 `FEED_DIR=<目录> ./scripts/install-strata.sh` 离线安装，文件清单见 README「离线安装 Strata」。
+- **成功标准**：`~/strata/bin/strata --help` 能打印帮助。
+
+## 第 3 步：启动
+
+先预演一遍（不改任何东西）：
+
+```bash
+export STRATA_DATA_DIR=~/strata/data
+~/strata/bin/strata launch --model-path ~/qwen4/models/UD-IQ4_XS --family qwen4-35b-a3b --model ud-iq4_xs --context 256k --mtp on --plan
+```
+
+确认输出里识别出 Qwen4-35B-A3B UD-IQ4_XS、并且不需要再下载模型，再正式启动：
+
+```bash
+./scripts/launch-strata.sh
+```
+
+- **第一次启动要几分钟**：会生成约 20 GB 预处理文件，并从 Qwen 官方仓库按范围下载一小部分数据来生成 MTP 草稿层（默认走 hf-mirror，`HF_ENDPOINT` 同第 1 步）。以后每次启动约 30 秒。
+- 可调的环境变量：
+  - `CONTEXT`：默认 256k；
+  - `KV`：默认 int8，开 1m 时**必须**设成 q4_0；
+  - `PORT`：默认 18900；
+  - `ACCESS`：local 或 lan，要先问用户；
+  - `QWEN4_HOME`：模型所在目录。
+- 停止：`./scripts/launch-strata.sh stop`。
+
+## 第 4 步：验证（必须做，不要只看进程起来了）
+
+```bash
+curl -s http://127.0.0.1:18900/health          # 要看到 "loaded": true
+curl -s http://127.0.0.1:18900/metrics         # engine.drafting 应为 "mtp"
+python3 bench/measure.py http://127.0.0.1:18900/v1
+```
+
+**和用户的硬件相近时，正常值是这样的**（RTX 3060 12GB + 6 核 CPU + 双通道 DDR4）：
+
+| 项目 | 正常值 |
+|---|---|
+| 短问题写字 | 约 96～109 tok/s |
+| 1.9 万 token 长提示 | 读入约 1950 tok/s，之后写字约 80～96 tok/s |
+| 显存 | 约 11.3 GB |
+| 内存常驻 | 约 20 GB |
+
+写字只有 70～80 tok/s 的话，先看 `engine.drafting` 是不是 `mtp`：不是就说明 MTP 没开，检查启动命令里有没有 `--mtp on`。CPU 更弱、内存单通道或者频率更低时，速度会明显下降，这是正常的，告诉用户原因即可。
+
+可选：`python3 bench/needle_test.py http://127.0.0.1:18900/v1`，测工具调用，并在约 8 万 token 的长文里找暗号，要几分钟。
+
+## 第 5 步：交给用户
+
+告诉用户这几样：
+- 聊天网页：`http://127.0.0.1:18900/`
+- OpenAI 兼容接口：`http://127.0.0.1:18900/v1`
+- Anthropic 兼容接口：`http://127.0.0.1:18900`
+
+一次只处理一个请求，多个客户端同时用会排队。
+
+想接 Claude Code、Codex、OpenCode 等工具，用 Strata 自带的命令，它会打印配置并实际测一次：
+
+```bash
+~/strata/bin/strata connect                     # 列出支持的工具
+~/strata/bin/strata connect claude-code --check
+```
+
+最后把实测速度、用了哪些非默认设置、模型和 Strata 装在哪个目录、怎么停止，都告诉用户。
+
+## 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| 启动时显存不够（OOM） | 机器上有别的程序在占显存（`nvidia-smi` 看一下），问用户能不能先停掉 |
+| 内存被占满、系统变卡 | 别的服务太多；或者上下文开太大了，512K / 1M 会多占 2.6～5.6 GiB 内存，退回默认的 256K |
+| 下载或生成 MTP 草稿层卡住 | 多半是连不上 Hugging Face，确认 `HF_ENDPOINT` 设对了 |
+| 想不装 Strata | 用 llama.cpp 备选方案 `scripts/serve-llamacpp.sh`，约 45～50 tok/s，见 README |
+| 想让家里其他设备访问 | 先问用户；用 `ACCESS=lan`，按 Strata 的提示设置 API key；防火墙只放行内网网段。这个流程本仓库没有实测过 |
+
+本仓库测试时用的版本是 Strata 0.2.29（引擎 0.1.77）、NVIDIA 驱动 595、Ubuntu 26.04。上游更新后，参数名和行为都可能变化：遇到和本文不一致的情况，以 `strata launch --help` 的实际输出为准，并告诉用户。
