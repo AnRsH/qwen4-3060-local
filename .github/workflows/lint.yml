@@ -1,0 +1,19 @@
+name: lint
+on: [push, pull_request]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 检查 Bash 语法
+        run: |
+          bash -n scripts/*.sh
+          for script in scripts/*.sh; do bash -n "$script"; done
+      - name: 安装并运行 ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck -S warning scripts/*.sh
+      - name: 检查 Python 语法
+        run: python3 -m py_compile bench/*.py

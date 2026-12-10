@@ -17,6 +17,8 @@ M="$QWEN4_HOME/models/UD-IQ4_XS"
 
 cd "$LLAMA_DIR"
 export LD_LIBRARY_PATH="$LLAMA_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# 这是官方推荐的聊天默认值；接 agent / 工具调用可在请求里调低 temperature
+sampling=(--jinja --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0)
 exec ./llama-server \
   -m "$M/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" \
   --mmproj "$M/mmproj-BF16.gguf" \
@@ -26,6 +28,6 @@ exec ./llama-server \
   -c 131072 -ctk q4_0 -ctv q4_0 \
   -b 4096 -ub 2048 \
   -fa on -np 1 --fit off -t "$(nproc --all | awk '{print int($1/2)}')" \
-  --jinja --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 \
+  "${sampling[@]}" \
   --metrics \
   --host "${HOST:-127.0.0.1}" --port "${PORT:-18900}" "$@"

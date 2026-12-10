@@ -2,7 +2,7 @@
 
 在一张 RTX 3060 12GB、一颗 i5-10400F、32 GB DDR4-2666 内存的 Linux 服务器上，本地部署 **Qwen4-35B-A3B**（阿里 2026-12 开源的 MoE 模型）：
 
-- **写字约 105 tok/s**（短问题，Strata 引擎 + MTP 草稿层）；**读了 1.9 万 token 的长提示之后约 80～89 tok/s**
+- **写字约 105 tok/s**（短问题，Strata 引擎 + MTP 草稿层）；**读了 1.9 万 token 的长提示之后约 80～96 tok/s**
 - **读提示约 1950 tok/s**，128K 上下文
 - 能**看图**、能**调用工具**，提供 OpenAI / Anthropic 两种兼容接口，可以直接接到 agent 上用（一次处理一个请求）
 
@@ -10,7 +10,7 @@
 
 > 配置偏普通（CPU 和内存都不强），整机配件约 5000 元（多为二手）。专家放在内存里由 CPU 计算，速度对 CPU 和内存带宽很敏感：同为 3060 12GB + 32 GB 双通道内存 + 6 核以上 CPU 的机器，大致在同一档；内存更快（如 DDR4-3200）的可能更快，单通道或更慢的 CPU 会明显变慢。
 
-**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–89 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 128K context, vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Scripts, raw logs and the full tuning path are in this repo.
+**TL;DR (English)**: Qwen4-35B-A3B (UD-IQ4_XS GGUF) on a single RTX 3060 12GB + i5-10400F + 32 GB DDR4-2666, Ubuntu. ~105 tok/s decode on short prompts (~80–96 after a 19K-token prompt) and ~1950 tok/s prefill with the Strata engine + MTP draft layer, 128K context, vision and tool calling. llama.cpp tuned: ~45–50 tok/s. Scripts, raw logs and the full tuning path are in this repo.
 
 ## 成绩
 

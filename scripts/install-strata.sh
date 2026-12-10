@@ -24,15 +24,15 @@ if [[ -n "${FEED_DIR:-}" ]]; then
   export STRATA_FEED="http://127.0.0.1:8099"
 else
   BASE="https://github.com/Niko1221/Strata/releases/download/$VERSION"
-  curl -fsSL --retry 3 -o "$WORK/install.sh" "$BASE/install.sh"
-  curl -fsSL --retry 3 -o "$WORK/SHA256SUMS.txt" "$BASE/SHA256SUMS.txt"
+  curl -fsSL --connect-timeout 15 --max-time 600 --retry 3 -o "$WORK/install.sh" "$BASE/install.sh"
+  curl -fsSL --connect-timeout 15 --max-time 600 --retry 3 -o "$WORK/SHA256SUMS.txt" "$BASE/SHA256SUMS.txt"
 fi
 
 want=$(grep ' install.sh$' "$WORK/SHA256SUMS.txt" | head -1 | cut -d' ' -f1)
 got=$(sha256sum "$WORK/install.sh" | cut -d' ' -f1)
 [[ "$want" == "$got" ]] || { echo "install.sh 校验失败，停止安装"; exit 1; }
 echo "install.sh 校验通过。建议先读一遍它再继续：less $WORK/install.sh（按回车继续）"
-read -r _
+if [[ -t 0 ]]; then read -r _; fi
 
 sh "$WORK/install.sh"
 "$STRATA_BIN_DIR/strata" --version

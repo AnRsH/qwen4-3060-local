@@ -27,38 +27,48 @@ mkdir -p "$DIR"
 echo "下载目录: $DIR"
 echo "下载源:   $HF_ENDPOINT"
 
-get() {  # 断点续传，失败自动重试
-  local remote=$1 out="$DIR/$(basename "$1")"
-  until curl -fL -C - --retry 20 --retry-delay 5 -s -o "$out" "$HF_ENDPOINT/$REPO/resolve/main/$remote"; do
-    echo "重试 $(basename "$remote")"; sleep 5
-  done
-  echo "下载完成 $(basename "$remote")"
-}
-for f in "${FILES[@]}"; do get "$f" & done
-wait
+curl_options=(--connect-timeout 15 --speed-limit 102400 --speed-time 60)
 
-echo "读取官方 SHA-256…"
-TREES=$(mktemp -d)
-trap 'rm -rf "$TREES"' EXIT
-curl -fsSL -o "$TREES/main.json" "$HF_ENDPOINT/api/models/$REPO/tree/main"
-curl -fsSL -o "$TREES/quant.json" "$HF_ENDPOINT/api/models/$REPO/tree/main/UD-IQ4_XS"
-ok=1
-for f in "${FILES[@]}"; do
-  name=$(basename "$f")
-  want=$(python3 - "$TREES/main.json" "$TREES/quant.json" "$name" <<'PY'
-import json, sys
-name = sys.argv[3]
-for path in sys.argv[1:3]:
-    for item in json.load(open(path)):
-        if item['path'] == name or item['path'].endswith('/' + name):
-            print((item.get('lfs') or {}).get('oid', '')); raise SystemExit
-PY
-)
-  got=$(dd if="$DIR/$name" iflag=direct bs=16M status=none | sha256sum | cut -d' ' -f1)
-  if [[ -n "$want" && "$got" == "$want" ]]; then
-    echo "校验通过 $name"
-  else
-    echo "校验失败 $name（期望 $want，实际 $got）"; ok=0
+get() {
+  local remote=$1 name=${1##*/} url="$HF_ENDPOINT/$REPO/resolve/main/$1"
+  local out="$DIR/$name" size attempt
+  # 每遇到新的 HTTP 响应就清空长度，避免误用重定向响应的 Content-Length。
+  if size=$(curl -sIL -f "${curl_options[@]}" "$url" | awk '
+    /^HTTP\// { size = "" }
+    tolower($0) ~ /^content-length:/ {
+      size = $0
+      sub(/^[^:]*:[[:space:]]*/, "", size)
+      sub(/[[:space:]]*$/, "", size)
+    }
+    END { print size }
+  ') && [[ $size =~ ^[0-9]+$ && -f "$out" ]] && [[ $(wc -c < "$out") -eq 10#$size ]]; then
+    echo "已存在且大小一致，跳过 $name"
+    return 0
   fi
+
+  for ((attempt=1; attempt<=30; attempt++)); do
+    if curl -fsSL -C - "${curl_options[@]}" -o "$out" "$url"; then
+      echo "下载完成 $name"
+      return 0
+    fi
+    if (( attempt < 30 )); then
+      echo "下载失败，第 $attempt 次尝试，5 秒后重试 $remote" >&2
+      sleep 5
+    fi
+  done
+  echo "下载失败，已尝试 30 次 $name" >&2
+  return 1
+}
+
+pids=()
+for f in "${FILES[@]}"; do
+  get "$f" &
+  pids+=("$!")
 done
-[[ $ok == 1 ]] && echo "全部文件校验通过。" || { echo "有文件校验失败，请重新下载（重跑本脚本会续传，必要时先删掉坏文件）。"; exit 1; }
+status=0
+for pid in "${pids[@]}"; do
+  wait "$pid" || status=1
+done
+if (( status != 0 )); then exit 1; fi
+
+exec "$(dirname "$0")/verify-model.sh" "$DIR"

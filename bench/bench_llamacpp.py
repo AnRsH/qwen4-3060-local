@@ -13,13 +13,14 @@ ROOT = os.path.expanduser(os.environ.get('QWEN4_HOME', '~/qwen4'))
 BIN = os.path.expanduser(os.environ.get('LLAMA_DIR', '~/llama.cpp'))
 MODEL = ROOT + '/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf'
 MMPROJ = ROOT + '/models/UD-IQ4_XS/mmproj-BF16.gguf'
+THREADS = max(1, (os.cpu_count() or 1) // 2)
 PORT = 18901
 URL = f'http://127.0.0.1:{PORT}'
-OUT = ROOT + '/bench-results/bench2-' + time.strftime('%Y%m%d-%H%M%S')
+OUT = ROOT + '/bench-results/bench_llamacpp-' + time.strftime('%Y%m%d-%H%M%S')
 
 COMMON = ['-m', MODEL, '--mmproj', MMPROJ, '-ngl', '999', '-ot', 'per_layer_token_embd=CPU',
           '--load-mode', 'mmap', '--lazy-mode', 'on', '-c', '131072', '-fa', 'on', '-np', '1',
-          '--fit', 'off', '-t', '6', '--jinja', '--host', '127.0.0.1', '--port', str(PORT)]
+          '--fit', 'off', '-t', str(THREADS), '--jinja', '--host', '127.0.0.1', '--port', str(PORT)]
 KV8 = ['-ctk', 'q8_0', '-ctv', 'q8_0']
 KV4 = ['-ctk', 'q4_0', '-ctv', 'q4_0']
 MTP1 = ['--spec-type', 'draft-mtp', '--spec-draft-n-max', '1', '--spec-draft-n-ubatch', '32']
@@ -109,7 +110,7 @@ def wait_gpu_free(baseline, timeout=60):
 
 
 def run_config(name, extra, long_prompt_holder, baseline):
-    res = {'组合': name, '参数': ' '.join(extra), '状态': '启动失败'}
+    res = {'组合': name, '线程数': THREADS, '参数': ' '.join(extra), '状态': '启动失败'}
     logf = open(f'{OUT}-{name}.log', 'w')
     env = dict(os.environ, LD_LIBRARY_PATH=BIN)
     proc = subprocess.Popen(['./llama-server'] + COMMON + extra, cwd=BIN, env=env, stdout=logf,
@@ -145,7 +146,7 @@ def run_config(name, extra, long_prompt_holder, baseline):
         res['写字tok/s'] = round(sum(speeds) / len(speeds), 1)
         res['写字明细'] = [round(x, 1) for x in speeds]
         res['状态'] = '长提示失败'
-        p = post('/completion', {'prompt': long_prompt_holder[0], 'n_predict': 16, 'cache_prompt': False})
+        p = post('/completion', {'prompt': long_prompt_holder[0], 'n_predict': 200, 'cache_prompt': False})
         res['长提示token'] = p['timings']['prompt_n']
         res['读取tok/s'] = round(p['timings']['prompt_per_second'], 1)
         res['长提示后写字tok/s'] = round(p['timings']['predicted_per_second'], 1)

@@ -1,0 +1,18 @@
+# 新版 bench/measure.py（长提示前加随机编号、cache_prompt:false、长提示后最多生成 200 token）与 needle_test.py
+# 2026-12-10，Strata 0.2.29 / engine 0.1.77，--mtp on，128K，测试环境见 ../env.md
+# 同一个服务实例连续运行两次 measure.py：长提示的 cached_tokens 两次都是 0（没有命中前缀缓存）。
+# 第二次的短问题有 40 个 token 命中缓存，是对话模板固定的开头，只影响首字时间，不影响写字速度。
+
+## measure.py 第 1 次
+预热 {'prompt_tokens': 38, 'cached_tokens': 0, '输出token': 300, '首字秒': 0.44, '写字tok/s': 82.3}
+短问题 {'prompt_tokens': 39, 'cached_tokens': 0, '输出token': 246, '首字秒': 0.28, '写字tok/s': 97.5}
+短问题 {'prompt_tokens': 45, 'cached_tokens': 0, '输出token': 300, '首字秒': 0.35, '写字tok/s': 108.6}
+长提示 {'prompt_tokens': 18990, 'cached_tokens': 0, '输出token': 111, '首字秒': 9.82, '写字tok/s': 93.9, '读取tok/s': 1933.8}
+
+## measure.py 第 2 次（同一服务实例）
+短问题 {'prompt_tokens': 45, 'cached_tokens': 40, '输出token': 300, '首字秒': 0.11, '写字tok/s': 111.1}
+长提示 {'prompt_tokens': 18985, 'cached_tokens': 0, '输出token': 102, '首字秒': 9.69, '写字tok/s': 96.3, '读取tok/s': 1959.2}
+
+## needle_test.py
+工具调用: tool_calls [{"type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"杭州\"}"}}]
+长文: {'prompt_tokens': 80784, 'completion_tokens': 49, 'prompt_tokens_details': {'cached_tokens': 0}} 总耗时 44.6s 找到暗号 暗号是「青柠三十七」。
