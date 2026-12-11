@@ -13,6 +13,7 @@
 | `strata-convcache-floor1536-20261210.txt` | 对话缓存 3072 MiB + 保底 1536 MiB：第 4 步因可用内存不够没存上，主对话重新从头读 | `bench/cache_sim.py` 4 轮，测试端口，已脱敏 |
 | `strata-convcache-floor1024-20261210.txt` | 对话缓存 3072 MiB + 保底 1024 MiB：6 轮主对话每步都复用缓存，可用内存最低 1777 MiB | `bench/cache_sim.py` 6 轮，测试端口，已脱敏 |
 | `strata-lookup-copy-20261210.txt` | 照抄 / 改代码类任务的写字速度，以及 `--lookup-max-t` 12 与 16 的对比（结果一致，默认 12 即可） | 约 2540 token 输出，各两轮，测试端口 |
+| `strata-compact-20261211.txt` | Strata Compact 包的就绪用时、显存、`measure.py`、`needle_test.py` 和引擎日志摘录（专家上卡比例、KV 挤占） | 同一台机器，测试端口，临时预设，测完已删除 |
 | `strata-engine-stats-20261211.txt` | 正式配置引擎日志统计：专家缓存槽位、CPU 工作线程、PCIe 实测带宽、272 次请求的专家缓存命中率分布、MTP 草稿接受率 | 从 12-10～11 的真实使用日志汇总，已脱敏 |
 | `strata-host-load-20261211.txt` | 模型空闲 / 生成时的各核 CPU 占用、可用内存、显存与 GPU 利用率，以及同一个单线程小计算的用时 | 正式配置，各状态采样 5 秒，小计算各测 3 次 |
 | `strata-lan-access-20261211.txt` | Strata `--access lan`：监听地址、自动 API key、不带 key / 带 key 的返回码（OpenAI 与 Anthropic 接口） | 测试端口 18911、临时预设，已脱敏（IP、key、用户目录） |

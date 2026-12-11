@@ -1,0 +1,23 @@
+# Strata Compact（12 GB 卡专用 .strata 包）对比测试，2026-12-11，同一台机器（RTX 3060 12GB、PCIe 3.0 x16、i5-10400F、32 GB DDR4-2666），256K、KV int8、MTP 开，测试端口 18910，测完已删除。
+# 已脱敏。分词器目录因服务器连不上 huggingface.co 为空，从 UD-IQ4_XS 包拷了同一份分词器后才启动成功（同一模型、同一分词器）。
+== 就绪用时 39 秒（含首次准备）
+== health {"status": "ok", "max_context": 262144, "model": "qwen4-35b-a3b-compact", "family": "qwen4", "images": false, "api_key": false, "image_generation": false, "loaded": true, "service": "strata"}
+== drafting mtp
+11563 MiB
+RSS 179 MiB ~/apps/strata/data/terminal/0.1.78/python/bin/python3.12
+RSS 5410 MiB ~/.local/share/strata/components/shapes/q4_lite/engine/0.1.77-linux-x86_64-cuda-cuda13/strata-q4-lite
+== measure.py
+预热 {'prompt_tokens': 38, 'cached_tokens': 0, '输出token': 300, '首字秒': 0.26, '写字tok/s': 24.2
+短问题 {'prompt_tokens': 39, 'cached_tokens': 0, '输出token': 208, '首字秒': 0.27, '写字tok/s': 32.9
+短问题 {'prompt_tokens': 45, 'cached_tokens': 0, '输出token': 300, '首字秒': 0.3, '写字tok/s': 43.1
+长提示 {'prompt_tokens': 18991, 'cached_tokens': 0, '输出token': 95, '首字秒': 28.76, '写字tok/s': 34.3
+== needle_test.py
+工具调用: tool_calls [{"id": "call_13488ac9e2774d86bd2249a7", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"杭州\"}"}}]
+长文: {'prompt_tokens': 80784, 'completion_tokens': 27, 'total_tokens': 80811, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 22}} 总耗时 142.2s 找到暗号 青柠三十七
+## 引擎日志摘录
+[strata] 2026-12-11 11:20:04 engine started: ~/.local/share/strata/components/shapes/q4_lite/engine/0.1.77-linux-x86_64-cuda-cuda13/strata-q4-lite --serve --model ~/apps/qwen4/models/qwen4-35b-a3b/Qwen4-35B-A3B-Compact.strata --ple-gguf ~/apps/qwen4/models/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf --max-ctx 262144 --kv int8 --vision ~/apps/qwen4/models/qwen4-35b-a3b/Qwen4-35B-A3B-Vision.strata --mtp ~/apps/qwen4/models/qwen4-35b-a3b/Qwen4-35B-A3B-MTP.strata --spec 2 --vision-reserve-mib 0
+strata-q4-lite: note: VRAM reserve 1000 -> 1439 MiB for the MTP drafter (prefill chunk 256, context 262144, 1 slot)
+q4lite tier: 6488 of 8189 MiB of experts on the card (75.8 % of the experts), the rest in pinned RAM; floor 1439 MiB, 3.4 s
+q4lite: trunk 2.11 GiB, experts 8.00 GiB, 40 layers, load 0.6 s, packed S8 copies 0.00 GiB, embed_tokens on the host
+usage tracking: 409 rounds, 17154 swaps, 96.2 % of the routed experts were on the card (first round 77.1 %, now 94.2 %)
+q4lite elastic: KV grows to 78080 cells (0 chunks from free card memory, 20 taken from the experts)

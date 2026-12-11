@@ -177,7 +177,16 @@ GPU 和 CPU 并行工作，PCIe 上只走激活值而不是权重。这也是生
 
 **建议明确加 `--mtp on`**：在 Strata 0.2.29 / 引擎 0.1.77 上，我们第一次不加 `--mtp` 启动时，`--plan` 显示 MTP 会开，但最终生成的运行配置里 MTP 是关着的（`"drafting": "off"`），原因没有深究，新版本可能已经不同。加 `--mtp on` 后写字从约 80 提到约 105 tok/s，草稿接受率约 63%。可以用 `curl -s http://127.0.0.1:18900/metrics` 看 `engine.drafting` 是不是 `mtp` 来确认。MTP 是「先猜后验证」，不影响回答内容。
 
-**为什么用 Unsloth UD-IQ4_XS，而不是 Strata 推荐的 ISTA-DASLab 包或专为 12 GB 卡做的 Strata Compact（11.49 GB）？** 老实说：因为我们一开始用的是 llama.cpp，先下了这个通用 GGUF；后来换 Strata 时，它能直接用同一个文件，就没有再下别的版本。**Compact 和 ISTA 的包我们没有测过**，它们是另一条路线（把更多权重塞进显存），在 12 GB 卡上可能更快，也可能质量有差异。如果你测了，欢迎提 issue 补充对比。
+**为什么用 Unsloth UD-IQ4_XS，而不是 Strata 推荐的 ISTA-DASLab 包或专为 12 GB 卡做的 Strata Compact（11.49 GB）？** 老实说：因为我们一开始用的是 llama.cpp，先下了这个通用 GGUF；后来换 Strata 时，它能直接用同一个文件，就没有再下别的版本。**2026-12-11 实测了 Strata Compact，在这台机器上明显更慢**（[原始记录](results/raw/strata-compact-20261211.txt)），所以继续用 UD-IQ4_XS：
+
+| 包 | 短问题写字 | 1.9 万 token 长提示 | 显存 |
+|---|---|---|---|
+| UD-IQ4_XS（本仓库默认） | 97～111 tok/s | 读入约 1950 tok/s，之后写字 80～96 | 约 11.3 GB |
+| Strata Compact | 33～43 tok/s | 读入约 660 tok/s，之后写字 34 | 约 11.6 GB |
+
+原因：Compact 把 75.8% 的专家放显存，其余放内存，需要时**经 PCIe 搬到显卡**再算；上下文变长后，KV 还会挤占专家的显存。这台机器是 PCIe 3.0（实测 11.9 GB/s），搬运成了瓶颈。UD-IQ4_XS 这条路是让 CPU 就地计算未命中的专家，绕开了 PCIe。PCIe 4.0/5.0 或显存更大的卡上，Compact 的结果可能不同，我们没测。
+
+**ISTA-DASLab 的包没有测**：Strata 提供的 ISTA 版本都是 2.75～3.5 bit 的低位量化，比 UD-IQ4_XS（约 4.25 bit）压得更狠，速度可能更快，但回答质量大概率会下降。如果你测了，欢迎提 issue 补充对比。
 
 ## 长上下文：256K / 512K / 1M
 
