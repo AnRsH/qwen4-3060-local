@@ -4,8 +4,10 @@ set -o pipefail
 
 passed=0
 failed=0
+warned=0
 ok() { echo "✅ $*"; passed=$((passed + 1)); }
 fail() { echo "❌ $*"; failed=$((failed + 1)); }
+warn() { echo "⚠️  $*"; warned=$((warned + 1)); }
 
 if (( BASH_VERSINFO[0] >= 4 )); then
   ok "Bash $BASH_VERSION"
@@ -42,10 +44,14 @@ elif gpus=$(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 else
   fail "nvidia-smi 无法查询显卡"
 fi
+# 12 GB 卡是本仓库实测的配置；8～11 GB 能跑（有 8 GB 卡用同一引擎跑通的公开记录），但专家缓存更小、更慢，
+# MTP 草稿层（约 0.9 GB 显存）可能放不下而被自动关掉；8 GB 以下不建议。
 if (( max_vram >= 11000 )); then
-  ok "单卡显存 $max_vram MiB，达到 11000 MiB"
+  ok "单卡显存 $max_vram MiB，达到 11000 MiB（本仓库实测为 12 GB）"
+elif (( max_vram >= 7600 )); then
+  warn "单卡显存 $max_vram MiB，低于本仓库实测的 12 GB：能跑，但能缓存的专家更少、速度更慢，MTP 可能被自动关掉（见 README「最低要求」）"
 elif (( max_vram > 0 )); then
-  fail "单卡最大显存 $max_vram MiB，低于 11000 MiB"
+  fail "单卡最大显存 $max_vram MiB，低于 8 GB，不建议部署"
 else
   fail "无法取得显存总量"
 fi
@@ -87,5 +93,5 @@ else
   ok "TCP 端口 $port 空闲"
 fi
 
-echo "汇总：$passed 项通过，$failed 项失败"
+echo "汇总：$passed 项通过，$warned 项警告，$failed 项失败"
 (( failed == 0 ))

@@ -27,9 +27,9 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 ./scripts/doctor.sh
 ```
 
-**成功标准**：最后一行是「汇总：N 项通过，0 项失败」，退出码为 0。`doctor.sh` 会检查这些：
+**成功标准**：最后一行是「汇总：N 项通过，M 项警告，0 项失败」，退出码为 0。有警告时要把警告内容告诉用户。`doctor.sh` 会检查这些：
 - Bash ≥ 4，curl、python3、sha256sum、dd、ss 这几个命令都在；
-- nvidia-smi 能用，单卡显存 ≥ 11000 MiB；
+- nvidia-smi 能用，单卡显存 ≥ 11000 MiB（8～11 GB 给警告，不算失败；低于 8 GB 算失败）；
 - 内存 ≥ 28 GiB；
 - 模型目录所在分区剩余 ≥ 60 GB；
 - 端口 18900 空闲。
@@ -41,7 +41,7 @@ git clone https://github.com/AnRsH/qwen4-3060-local.git && cd qwen4-3060-local
 | NVIDIA 12 GB 显卡 + 32 GB 内存 | 正好是本仓库实测的配置，继续 |
 | 显存 16～24 GB | 能跑，但本仓库没测过，速度数字不适用。照常继续，Strata 会自己按显存分配 |
 | RTX 50 系（Blackwell） | 本仓库的步骤能用，但 50 系可能有更快的选择（如 Basalt、开 MTP 的 llama.cpp），见 README「其他显卡和框架」一节的他人公开数据。把这些选项告诉用户，由用户决定，不要自行换框架 |
-| 显存 8 GB | 本仓库没测过。参考 [wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks)，那边用的是同一个 Strata 引擎 |
+| 显存 8～11 GB（如 RTX 3080 10GB） | 本仓库没测过，`doctor.sh` 会给警告但不拦。可以照常部署，告诉用户速度会低于本仓库数字；部署后检查 `engine.drafting` 是否为 `mtp`，不是就说明显存不够、MTP 被自动关了。8 GB 卡可参考 [wiseaser/qwen4-35b-on-8gb-vram-80toks](https://github.com/wiseaser/qwen4-35b-on-8gb-vram-80toks)（同一个 Strata 引擎） |
 | 内存 < 28 GiB | 不建议。Strata 运行时要常驻约 24 GB 内存，会频繁用交换空间、很慢 |
 | Windows | 本仓库没测过，`scripts/` 下的 bash 脚本不能直接用。如实告诉用户，按 README「Windows 用户」一节的指引走：Strata 有 Windows 版，模型文件和 `bench/` 下的测速脚本通用，但速度数字不能照搬 |
 | AMD / Intel 显卡、macOS | 本仓库没测过，如实告诉用户。Strata 本身支持其他后端，但这里的脚本和数字不适用 |
