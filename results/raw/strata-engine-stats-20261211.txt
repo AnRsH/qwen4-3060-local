@@ -1,0 +1,23 @@
+# Strata 正式配置引擎日志统计，2026-12-11 摘取。日志覆盖 2026-12-10～11 的全部真实使用（DeepSeek Harness 长对话、测速、找暗号等）。已脱敏。
+## 启动时的分配（最近一次启动）
+strata generate: PCIe probe: 11.9 GB/s host->device (best of 11.9 11.9 11.8 11.9) -> pcie_frac 0.33 (default 0.55)
+strata generate: KV streaming: 16384 of 262144 cells per QSA layer in VRAM, the K/V in 2.58 GiB of pinned RAM
+strata generate: CPU workers on logical processors 1-5 (5 workers, one per physical core; host on 0)
+strata generate: expert cache 3509 slots, 5.57 GiB of VRAM; policy is
+strata generate: R4 hit path ON - resident experts are computed on the GPU
+strata generate: 5 expert-pool workers + the host thread
+## 每次请求的解码专家缓存命中率分布
+请求数 272，最低 56.8%，P10 73.1%，中位数 82.6%，P90 91.0%，最高 97.4%
+## 命中率原始行示例（前 5 条与后 5 条）
+strata serve: decode expert cache hit rate: 81.9% (262 hits / 320 lookups)
+strata serve: decode expert cache hit rate: 94.5% (126648 hits / 133949 lookups); 451 more read by the GPU over PCIe or from another GPU (0.3% of all 134400 routed)
+strata serve: decode expert cache hit rate: 93.0% (87935 hits / 94597 lookups); 123 more read by the GPU over PCIe or from another GPU (0.1% of all 94720 routed)
+strata serve: decode expert cache hit rate: 85.7% (93820 hits / 109477 lookups); 1243 more read by the GPU over PCIe or from another GPU (1.1% of all 110720 routed)
+strata serve: decode expert cache hit rate: 78.4% (17665 hits / 22544 lookups); 496 more read by the GPU over PCIe or from another GPU (2.2% of all 23040 routed)
+strata serve: decode expert cache hit rate: 91.8% (112225 hits / 122187 lookups); 373 more read by the GPU over PCIe or from another GPU (0.3% of all 122560 routed)
+strata serve: decode expert cache hit rate: 84.7% (93581 hits / 110428 lookups); 1572 more read by the GPU over PCIe or from another GPU (1.4% of all 112000 routed)
+strata serve: decode expert cache hit rate: 79.5% (34872 hits / 43856 lookups); 1264 more read by the GPU over PCIe or from another GPU (2.8% of all 45120 routed)
+strata serve: decode expert cache hit rate: 96.3% (492618 hits / 511300 lookups); 700 more read by the GPU over PCIe or from another GPU (0.1% of all 512000 routed)
+strata serve: decode expert cache hit rate: 97.4% (425507 hits / 437022 lookups); 98 more read by the GPU over PCIe or from another GPU (0.0% of all 437120 routed)
+## MTP 草稿接受（生成 ≥ 200 token 的请求）
+请求数 131，接受 144741 / 181306 = 79.8%

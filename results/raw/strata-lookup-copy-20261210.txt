@@ -1,0 +1,29 @@
+# --lookup-max-t 12（默认）与 16 对比，2026-12-10。题目：把一段约 2540 token 的 Python 代码原样输出（纯照抄），或只改一个函数名后整段输出（改代码），思考关、temperature 0，各两轮。测试端口 18910，测完恢复。已脱敏。
+== lookup-max-t 12 就绪=1
+strata serve: 667 MiB of VRAM free with everything loaded
+strata serve: window warm-up: ms per width 1:39 2:28 3:27 4:29 5:29 12:60, total 343 ms
+strata serve: --lookup-max-t 12: MTP windows up to 3 tokens, window sizes 1,2,3,4,5,12
+max-t=12 第1轮 纯照抄: 输出 2542 token，总用时 18.4s，结果完全正确=True
+max-t=12 第1轮 改代码: 输出 2543 token，总用时 17.9s，结果完全正确=True
+max-t=12 第2轮 纯照抄: 输出 2542 token，总用时 16.4s，结果完全正确=True
+max-t=12 第2轮 改代码: 输出 2543 token，总用时 16.4s，结果完全正确=True
+2542 generated in 16510 ms (154.0 tok/s), drafts accepted 1993 of 2002, 1 checkpoints
+2543 generated in 16253 ms (156.5 tok/s), drafts accepted 1995 of 2002, 1 checkpoints
+2542 generated in 16276 ms (156.2 tok/s), drafts accepted 1999 of 2004, 1 checkpoints
+2543 generated in 16306 ms (156.0 tok/s), drafts accepted 1995 of 2008, 1 checkpoints
+strata serve: suffix drafts: 450 windows, 1801 of 1814 drafts accepted
+== lookup-max-t 16 就绪=1
+strata serve: 651 MiB of VRAM free with everything loaded
+strata serve: window warm-up: ms per width 1:29 2:28 3:27 4:29 5:29 16:77, total 379 ms
+strata serve: --lookup-max-t 16: MTP windows up to 3 tokens, window sizes 1,2,3,4,5,16
+max-t=16 第1轮 纯照抄: 输出 2542 token，总用时 18.4s，结果完全正确=True
+max-t=16 第1轮 改代码: 输出 2543 token，总用时 17.9s，结果完全正确=True
+max-t=16 第2轮 纯照抄: 输出 2542 token，总用时 16.6s，结果完全正确=True
+max-t=16 第2轮 改代码: 输出 2543 token，总用时 16.4s，结果完全正确=True
+2542 generated in 16502 ms (154.0 tok/s), drafts accepted 2018 of 2041, 1 checkpoints
+2543 generated in 16260 ms (156.4 tok/s), drafts accepted 1997 of 2002, 1 checkpoints
+2542 generated in 16456 ms (154.5 tok/s), drafts accepted 1995 of 2014, 1 checkpoints
+2543 generated in 16284 ms (156.2 tok/s), drafts accepted 1995 of 2002, 1 checkpoints
+strata serve: suffix drafts: 443 windows, 1787 of 1794 drafts accepted
+{"status": "ok", "max_context": 262144, "model": "qwen4-35b-a3b-ud-iq4_xs", "family": "qwen4", "images": true, "api_key": false, "image_generation": false, "loaded": true, "service": "strata"}
+== DONE 23:03:23
