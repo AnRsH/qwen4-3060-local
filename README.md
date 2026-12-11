@@ -67,7 +67,7 @@
 ./scripts/download-model.sh
 ```
 
-默认下载到 `~/qwen4/models/UD-IQ4_XS`，走 hf-mirror.com 镜像，三个文件并行下载、断点续传（已下完的文件会跳过），下完用仓库里写死的官方 SHA-256（[checksums.sha256](checksums.sha256)）校验，不依赖镜像提供的校验值。能直连 Hugging Face 的话，加 `HF_ENDPOINT=https://huggingface.co`。
+默认下载到 `~/qwen4/models/UD-IQ4_XS`，走 hf-mirror.com 镜像。镜像对每条连接限速，所以三个文件同时下，大文件再切成 8 段同时下（`SEGMENTS=<段数>` 可改，`1` 为不分段），下完自动拼接；中断后重跑会从断点接着下，已下完的文件会跳过。作者实测：单连接约 3 MB/s，两条连接约 16～18 MB/s，分段后 33 GB 约 12 分钟下完（[原始记录](results/raw/download-segmented-20261211.txt)）。下完用仓库里写死的官方 SHA-256（[checksums.sha256](checksums.sha256)）校验，不依赖镜像提供的校验值。能直连 Hugging Face 的话，加 `HF_ENDPOINT=https://huggingface.co`。
 
 以后想单独复查文件有没有损坏：`./scripts/verify-model.sh`。
 

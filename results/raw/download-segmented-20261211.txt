@@ -1,0 +1,14 @@
+# 新版 scripts/download-model.sh（大文件分 8 段同时下）完整下载 UD-IQ4_XS 两个分片 + mmproj-BF16，2026-12-11，服务器直连 hf-mirror.com，下到临时目录、测完删除。已脱敏。
+# 注：这一次 20 GB 的分片因检查分段时镜像没正常回应，按脚本设计退回了单连接（当时脚本还不打印原因，之后已加提示）；11 GB 分片按 8 段下载。
+下载目录: ~/q4dltest/models/UD-IQ4_XS
+下载源:   https://hf-mirror.com
+分 8 段下载 Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf（10986 MiB）
+curl: (28) Operation too slow. Less than 102400 bytes/sec transferred the last 60 seconds
+下载失败，第 1 次尝试，5 秒后重试 mmproj-BF16.gguf
+下载完成 Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
+下载完成 mmproj-BF16.gguf
+下载完成 Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+校验通过 Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+校验通过 Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
+校验通过 mmproj-BF16.gguf
+exit=0 用时 743 秒
