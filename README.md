@@ -282,6 +282,29 @@ LLAMA_DIR=~/llama.cpp ./scripts/serve-llamacpp.sh
 
 在这台机器上，llama.cpp 的 MTP 没有提速（接受率 38%～49%），所以没开。想自己找最优组合可以跑 `bench/bench_llamacpp.py`。
 
+## 离线部署（服务器不能上网）
+
+整套都可以在别的电脑上下载好再拷过去：
+
+1. **模型文件**：在能上网的电脑上下载 [checksums.sha256](checksums.sha256) 里列的三个文件（地址格式 `https://hf-mirror.com/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/<文件路径>`，能直连 Hugging Face 的把域名换成 `huggingface.co`），放进服务器的 `~/qwen4/models/UD-IQ4_XS/`，再运行 `./scripts/verify-model.sh` 校验。拷贝也可能出错，这一步别省。
+2. **Strata**：见下面的[离线安装 Strata](#离线安装-strata)。
+3. **MTP 草稿层**：Strata 第一次启动时，要从 Qwen 官方仓库下载一小部分权重来生成草稿层；断网时它不会报错，而是**先不带 MTP 运行**（约 80 tok/s），等有网再补。想断网也用上 MTP，下载我们打包好的草稿层：
+
+   - 文件：[`qwen4-35b-a3b-mtp-rt.tar.gz`](https://github.com/AnRsH/qwen4-3060-local/releases/tag/mtp-rt-e45bb95)（约 880 MB，GitHub Release）
+   - SHA-256：`cbff3eecc5d87e41474baa8b33a2d3197831919b788853998d8d49f0fb4a16c8`
+   - 内容：由 Qwen 官方 2026-12-07 版 MTP 权重（修订 `e45bb95`）经 Strata 0.2.29 自动转换，原样打包，Apache-2.0，包内有说明和逐文件校验值。不含签名或机器信息。
+
+   解压后，把里面的 `mtp-rt` 文件夹（**连同隐藏文件**）放到：
+
+   ```bash
+   tar -xzf qwen4-35b-a3b-mtp-rt.tar.gz
+   mkdir -p ~/qwen4/models/qwen4-35b-a3b/prepared/UD-IQ4_XS
+   cp -a qwen4-35b-a3b-mtp-rt/mtp-rt ~/qwen4/models/qwen4-35b-a3b/prepared/UD-IQ4_XS/
+   ```
+
+   然后照常运行 `./scripts/launch-strata.sh`，启动后看 `/metrics` 里 `engine.drafting` 是 `mtp` 即可。
+   2026-12-11 实测：把草稿层拷到新位置、屏蔽外网后启动，引擎日志显示草稿层正常加载（928 MiB 显存），`engine.drafting` 为 `mtp`。**完整的断网首次安装流程（预处理文件也在断网下生成）没有测过**；Strata 新版本若换了草稿层来源版本，会提示重建。
+
 ## 离线安装 Strata
 
 服务器访问 GitHub 慢的时候，可以在能上网的电脑上下载这几个文件（[Strata 发布页](https://github.com/Niko1221/Strata/releases)，版本 v0.2.29），放进同一个文件夹拷到服务器：

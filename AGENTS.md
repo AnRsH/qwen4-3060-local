@@ -149,6 +149,7 @@ python3 bench/measure.py http://127.0.0.1:18900/v1
 | 内存被占满、系统变卡 | 别的服务太多；或者上下文开太大了：KV 在 256K 时占 2.6 GiB，512K 占 5.2 GiB，1M（q4_0）占 5.6 GiB，退回默认的 256K |
 | agent 的长对话每一步都要等几十秒 | 对话缓存放不下，见 README「踩过的坑」里的 `--conversation-cache-mib` |
 | 下载或生成 MTP 草稿层卡住 | 多半是连不上 Hugging Face，确认 `HF_ENDPOINT` 设对了 |
+| 服务器不能上网 | 按 README「离线部署」：模型文件在别的电脑下载后拷过去并校验；MTP 草稿层可以用仓库 Release 里打包好的 `qwen4-35b-a3b-mtp-rt.tar.gz`，先核对 SHA-256，再放到 README 写的位置 |
 | 想不装 Strata | 用 llama.cpp 备选方案：先按 README「备选：llama.cpp」下载并解压 llama.cpp，再运行 `scripts/serve-llamacpp.sh`，约 40～50 tok/s，上下文固定 128K |
 | 想让家里其他设备访问 | 先问用户。用 `ACCESS=lan ./scripts/launch-strata.sh`，Strata 会自动生成 API key，用 `strata launch --show-key --preset qwen4-mtp` 查看后告诉用户；改防火墙要 sudo，先问，只放行内网网段。详见 README「局域网访问」 |
 
